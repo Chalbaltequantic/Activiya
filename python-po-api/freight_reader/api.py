@@ -185,7 +185,8 @@ async def extract_freight(
             warnings.append('Unclassified pages present: check page_details; do not assume missing LR')
         if not lr_match['match']:
             warnings.append('LR serial number is not independently matched; manual review required')
-        warnings.append('Invoice signature and stamp require manual verification')
+        if not signature_data['signature_present']:
+            warnings.append('Invoice signature could not be confirmed')
         warnings.append('LR signature and stamp require manual verification')
         warnings.append('GSTIN roles require vendor/customer master mapping')
         return {
@@ -199,7 +200,7 @@ async def extract_freight(
             'lr_pages': lr_pages,
             'page_details': all_page_details,
             'checks': {
-                'invoice_signature': 'review_required',
+                'invoice_signature': 'present' if signature_data['signature_present'] else 'not_confirmed',
                 'invoice_stamp': 'review_required',
                 'lr_signature': 'review_required',
                 'lr_stamp': 'review_required',

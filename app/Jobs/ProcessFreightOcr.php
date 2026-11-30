@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Billdata;
+use App\Models\FreightOcrBatch;
 use App\Models\FreightOcrResult;
 use App\Services\FreightOcrValidator;
 
@@ -11,6 +12,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -71,25 +73,7 @@ class ProcessFreightOcr implements ShouldQueue
 
             $message = 'Freight bill is already submitted or returned.';
 
-            $result->update([
-                'status'  => 'review_required',
-                'remarks' => $message,
-                'reasons' => [$message]
-            ]);
-
-            return;
-        }
-
-        // Step 3: Check for duplicate freight invoices.
-        $duplicateMessage = $validator->duplicate($bill);
-
-        if ($duplicateMessage) {
-
-            $result->update([
-                'status'  => 'invalid',
-                'remarks' => $duplicateMessage,
-                'reasons' => [$duplicateMessage]
-            ]);
+            $this->saveResult($result->id, 'invalid', [$message]);
 
             return;
         }
@@ -101,11 +85,7 @@ class ProcessFreightOcr implements ShouldQueue
 
             $message = 'Invoice file is missing or cannot be accessed.';
 
-            $result->update([
-                'status'  => 'review_required',
-                'remarks' => $message,
-                'reasons' => [$message]
-            ]);
+            $this->saveResult($result->id, 'invalid', [$message]);
 
             return;
         }
@@ -178,13 +158,54 @@ class ProcessFreightOcr implements ShouldQueue
             $extractedData
         );
 
-        // Step 10: Save the final OCR verification result.
-        $result->update([
-            'status'    => $status,
-            'reasons'   => $reasons,
-            'remarks'   => implode('; ', $reasons),
-            'extracted' => $extractedData
-        ]);
+        // Only a positive validator result may pass.
+        $status = $status === 'valid' ? 'valid' : 'invalid';
+
+        // Save the OCR result and freight validation audit together.
+        $this->saveResult($result->id, $status, $reasons, $extractedData, $bill);
+    }
+
+    private function saveResult(int $resultId, string $status, array $reasons, ?array $extracted = null, ?Billdata $snapshot = null): void
+    {
+        DB::transaction(function () use ($resultId, $status, $reasons, $extracted, $snapshot) {
+            $result = FreightOcrResult::whereKey($resultId)->lockForUpdate()->first();
+            if (!$result || !in_array($result->status, ['queued', 'processing'], true)) {
+                return;
+            }
+            $bill = Billdata::whereKey($result->billdata_id)->lockForUpdate()->first();
+            $batch = FreightOcrBatch::findOrFail($result->batch_id);
+            $remarks = implode('; ', $reasons);
+            $result->update([
+                'status' => $status,
+                'reasons' => $reasons,
+                'remarks' => $remarks,
+                'extracted' => $extracted
+            ]);
+            if (!$bill || $bill->submit || $bill->f_return) {
+                return;
+            }
+            // Older OCR batches must not overwrite newer validation audit data.
+            if (FreightOcrResult::where('billdata_id', $bill->id)->where('id', '>', $result->id)->exists()) {
+                return;
+            }
+            if ($bill->validated_at && $batch->created_at &&
+                \Illuminate\Support\Carbon::parse($bill->validated_at)->gt($batch->created_at)) {
+                return;
+            }
+            if ($snapshot) {
+                foreach (['freight_invoice_file', 'freight_invoice_no', 'freight_amount', 'ref2', 'lr_no'] as $field) {
+                    if ((string) $bill->$field !== (string) $snapshot->$field) {
+                        $message = 'Freight invoice details changed during OCR validation. Please validate again.';
+                        $result->update(['status' => 'invalid', 'remarks' => $message, 'reasons' => [$message]]);
+                        return;
+                    }
+                }
+            }
+            $bill->validated_at = now();
+            $bill->validated_by = $batch->created_by;
+            $bill->validation_remark = $remarks;
+            $bill->save();
+        });
     }
 
     /**
@@ -243,14 +264,8 @@ class ProcessFreightOcr implements ShouldQueue
             'error'     => $exception->getMessage()
         ]);
 
-        // Update the OCR result so users know verification failed.
-        FreightOcrResult::where('id', $this->resultId)
-            ->update([
-                'status'  => 'failed',
-                'remarks' => 'Invoice verification failed. Please retry.',
-                'reasons' => [
-                    'Invoice verification failed. Please retry.'
-                ]
-            ]);
+        $this->saveResult($this->resultId, 'failed', [
+            'Invoice verification failed. Please retry.'
+        ]);
     }
 }

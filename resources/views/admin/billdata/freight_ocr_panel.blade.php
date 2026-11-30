@@ -5,6 +5,10 @@
     <div class="card-body">
         <button type="button" class="btn btn-info" id="startFreightOcr"><i class="fas fa-robot"></i>Validate Selected Invoices with AI</button>
         <button type="button" class="btn btn-outline-warning" id="retryFreightOcr" style="display:none">Retry Failed </button>
+        <div id="freightOcrNotice" class="alert alert-info mt-3 mb-2" role="status" style="display:none">
+            <i id="freightOcrSpinner" class="fas fa-spinner fa-spin mr-2"></i><strong id="freightOcrMessage"></strong>
+            <div class="mt-1">Elapsed time: <strong id="freightOcrElapsed">00:00:00</strong></div>
+        </div>
         <div class="progress mt-3" style="height:22px">
             <div class="progress-bar" id="freightOcrProgress" style="width:0%">0%</div>
         </div>
@@ -36,6 +40,55 @@
         if (!startButton || !retryButton || !form || !validationMode || !progressBar || !totals) {
             console.error('Freight OCR panel elements are missing.');
             return;
+        }
+
+        const notice = document.getElementById('freightOcrNotice');
+        const noticeMessage = document.getElementById('freightOcrMessage');
+        const elapsed = document.getElementById('freightOcrElapsed');
+        const spinner = document.getElementById('freightOcrSpinner');
+        const approvalButtons = Array.from(form.querySelectorAll('button[type="submit"], input[type="submit"]')).filter(button => button.id !== 'validateBtn');
+        const originalButtonHtml = startButton.innerHTML;
+        let elapsedTimer = null;
+        let startedAt = null;
+        let running = false;
+        let approvalStates = [];
+
+        function updateElapsed() {
+            const seconds = Math.floor((Date.now() - startedAt) / 1000);
+            elapsed.textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+                .map(value => String(value).padStart(2, '0')).join(':');
+            noticeMessage.textContent = seconds >= 120
+                ? 'Validation is still pending. If progress remains unchanged, contact the administrator.'
+                : seconds >= 60 ? 'Validation is taking longer than usual. Please wait...'
+                : 'AI invoice validation is in progress. Please wait...';
+        }
+
+        function beginProgress() {
+            clearInterval(elapsedTimer);
+            startedAt = Date.now();
+            running = true;
+            approvalStates = approvalButtons.map(button => button.disabled);
+            approvalButtons.forEach(button => button.disabled = true);
+            startButton.disabled = true;
+            startButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>AI Validation in Progress...';
+            notice.className = 'alert alert-info mt-3 mb-2';
+            notice.style.display = 'block';
+            spinner.style.display = '';
+            updateElapsed();
+            elapsedTimer = setInterval(updateElapsed, 1000);
+        }
+
+        function endProgress(text, style = 'info') {
+            if (running) updateElapsed();
+            clearInterval(elapsedTimer);
+            elapsedTimer = null;
+            if (running) approvalButtons.forEach((button, index) => button.disabled = approvalStates[index]);
+            running = false;
+            startButton.disabled = false;
+            startButton.innerHTML = originalButtonHtml;
+            spinner.style.display = 'none';
+            notice.className = 'alert alert-' + style + ' mt-3 mb-2';
+            noticeMessage.textContent = text;
         }
 
         let batch = null;
@@ -80,6 +133,8 @@
             progressBar.style.width = '0%';
             progressBar.textContent = '0%';
             retryButton.style.display = 'none';
+            endProgress('Manual validation selected');
+            notice.style.display = 'none';
             totals.textContent = 'Manual validation selected';
         });
 
@@ -88,61 +143,38 @@
             const row = document.querySelector('#table tbody tr[data-id="' + item.billdata_id + '"]');
             if (!row || row.dataset.validationMode !== 'ai') return;
 
-            const labels = {
-                valid: 'Valid',
-                invalid: 'Invalid',
-                review_required: 'Review Required',
-                failed: 'OCR Failed',
-                queued: 'Queued',
-                processing: 'Processing'
-            };
-            const label = labels[item.status] || item.status;
+            const terminal = ['valid', 'invalid', 'review_required', 'failed'].includes(item.status);
+            const valid = item.status === 'valid';
             const statusCell = row.querySelector('.status');
             const remarkInput = row.querySelector('.remark');
+            const validateCheckbox = row.querySelector('.validate-checkbox');
             const submitCheckbox = row.querySelector('.submit-checkbox');
             const returnCheckbox = row.querySelector('.return-checkbox');
-
-            if (statusCell) {
-                statusCell.textContent = label;
-                statusCell.className = 'status ' + (
-                    item.status === 'valid' ? 'text-success' :
-                    item.status === 'invalid' ? 'text-danger' : 'text-warning'
-                );
-            }
-
-            if (remarkInput && item.remarks) {
-                remarkInput.value = message(item.remarks);
-            }
-
-            if (submitCheckbox) {
-                submitCheckbox.checked = item.status === 'valid';
-                submitCheckbox.disabled = item.status !== 'valid';
-            }
-
-            if (returnCheckbox) {
-                returnCheckbox.checked = item.status === 'invalid';
-                returnCheckbox.disabled = !['valid', 'invalid'].includes(item.status);
-            }
-
-            row.classList.toggle('table-danger', item.status === 'invalid');
-            row.classList.toggle('table-success', item.status === 'valid');
-            row.classList.toggle('table-warning', item.status === 'review_required');
-
             const previousStatus = seen.get(item.id);
+            row.dataset.ocrStatus = item.status;
+            statusCell.textContent = terminal ? (valid ? 'Valid' : 'Invalid') : '';
+            statusCell.className = 'status' + (terminal ? (valid ? ' text-success' : ' text-danger') : '');
+            row.classList.toggle('table-danger', terminal && !valid);
+            row.classList.toggle('table-success', valid);
+            row.classList.remove('table-warning');
+            const canReturn = ['valid', 'invalid'].includes(item.status);
+            returnCheckbox.disabled = !canReturn;
+            submitCheckbox.disabled = !valid;
+            if (!valid) submitCheckbox.checked = false;
+            if (!canReturn) returnCheckbox.checked = false;
             if (previousStatus !== item.status) {
                 seen.set(item.id, item.status);
-
-                if (['valid', 'invalid', 'review_required', 'failed'].includes(item.status)) {
-                    const lrNumber = row.querySelector('.sticky-col-5')?.textContent?.trim() || item.billdata_id;
-                    toast.fire({
-                        icon: icon(item.status),
-                        title: 'LR ' + lrNumber + ': ' + label
-                    });
+                if (terminal) {
+                    validateCheckbox.checked = canReturn;
+                    submitCheckbox.checked = valid;
+                    returnCheckbox.checked = item.status === 'invalid';
+                }
+                if (terminal) {
+                    remarkInput.value = message(item.remarks || item.reasons) || (valid ? 'All mandatory automated checks passed' : 'Invoice verification could not be completed.');
+                } else {
+                    remarkInput.value = '';
                 }
             }
-
-            row.dataset.ocrStatus = item.status;
-            row.dataset.validationMode = 'ai';
         }
 
         async function poll() {
@@ -170,11 +202,10 @@
                 totals.textContent =
                     'Processed ' + data.completed + '/' + data.total +
                     ' | Valid ' + (counts.valid || 0) +
-                    ' | Invalid ' + (counts.invalid || 0) +
-                    ' | Review ' + (counts.review_required || 0) +
-                    ' | Failed ' + (counts.failed || 0);
+                    ' | Invalid ' + ((counts.invalid || 0) + (counts.review_required || 0) + (counts.failed || 0));
 
                 if (data.finished) {
+                    endProgress('AI validation completed.', (counts.invalid || counts.review_required || counts.failed) ? 'warning' : 'success');
                     clearInterval(timer);
                     timer = null;
                     retryButton.style.display = (counts.failed || 0) > 0 ? 'inline-block' : 'none';
@@ -184,7 +215,7 @@
                         Swal.fire({
                             icon: (counts.invalid || counts.review_required || counts.failed) ? 'warning' : 'success',
                             title: 'OCR Validation Completed',
-                            text: totals.textContent
+                            text: totals.textContent + ' | Elapsed time: ' + elapsed.textContent
                         });
                     }
                 }
@@ -193,6 +224,7 @@
                 console.error(error);
                 clearInterval(timer);
                 timer = null;
+                endProgress('Unable to retrieve validation status. Background jobs may still be running.', 'danger');
                 Swal.fire('Status update failed', error.message, 'error');
             } finally {
                 busy = false;
@@ -200,6 +232,7 @@
         }
 
         startButton.addEventListener('click', async function () {
+            if (running || starting || retrying) return;
             const ids = selected();
 
             if (!ids.length) {
@@ -213,6 +246,7 @@
             }
 
             starting = true;
+            beginProgress();
             this.disabled = true;
             retryButton.disabled = true;
             const manualButton = document.getElementById('validateBtn');
@@ -244,34 +278,37 @@
                     row.dataset.validationMode = 'ai';
                     row.dataset.ocrStatus = 'queued';
                     const statusCell = row.querySelector('.status');
-                    statusCell.textContent = 'Queued';
+                    statusCell.textContent = '';
+                    row.querySelector('.remark').value = '';
                     statusCell.className = 'status text-warning';
                 });
                 retryButton.style.display = 'none';
                 progressBar.style.width = '0%';
                 progressBar.textContent = '0%';
-                totals.textContent = 'OCR batch queued';
+                totals.textContent = 'Validating selected invoices';
                 seen.clear();
                 completedNotice = false;
                 clearInterval(timer);
                 timer = setInterval(poll, 3000);
                 poll();
-                toast.fire({ icon: 'success', title: 'OCR batch queued: ' + data.total + ' records' });
+                toast.fire({ icon: 'success', title: 'Validating: ' + data.total + ' records' });
             } catch (error) {
+                endProgress('Unable to start AI validation.', 'danger');
                 Swal.fire('Unable to start OCR', error.message, 'error');
             } finally {
                 starting = false;
-                this.disabled = false;
+                this.disabled = running;
                 retryButton.disabled = false;
                 if (manualButton) manualButton.disabled = false;
             }
         });
 
         retryButton.addEventListener('click', async function () {
-            if (!batch || starting || retrying || validationMode.value !== 'ai') return;
+            if (!batch || running || starting || retrying || validationMode.value !== 'ai') return;
             const retryBatch = batch;
             const retryGeneration = generation;
             retrying = true;
+            beginProgress();
             this.disabled = true;
             startButton.disabled = true;
             const manualButton = document.getElementById('validateBtn');
@@ -297,12 +334,13 @@
                 poll();
             } catch (error) {
                 if (generation === retryGeneration && batch === retryBatch && validationMode.value === 'ai') {
+                    endProgress('Unable to retry AI validation.', 'danger');
                     Swal.fire('Retry failed', error.message, 'error');
                 }
             } finally {
                 retrying = false;
                 this.disabled = false;
-                startButton.disabled = false;
+                startButton.disabled = running;
                 if (manualButton) manualButton.disabled = false;
             }
         });
@@ -315,6 +353,11 @@
             }
             // Manual submission must not depend on OCR status.
             if (validationMode.value !== 'ai') return;
+            if (running) {
+                event.preventDefault();
+                Swal.fire('Please wait', 'AI validation is still in progress.', 'info');
+                return;
+            }
             const pending = Array.from(document.querySelectorAll('#table tbody tr[data-id]'))
                 .some(row => {
                     if (!row.querySelector('.validate-checkbox')?.checked) return false;
@@ -324,8 +367,8 @@
                     const isSubmitting = submit.checked && !submit.disabled;
                     const isReturning = returned.checked && !returned.disabled;
                     if (isSubmitting === isReturning) return true;
-                    return isSubmitting ? row.dataset.ocrStatus !== 'valid' :
-                        !['valid', 'invalid'].includes(row.dataset.ocrStatus);
+                    if (isSubmitting) return row.dataset.ocrStatus !== 'valid';
+                    return !['valid', 'invalid'].includes(row.dataset.ocrStatus);
                 });
 
             if (pending) {

@@ -7,6 +7,7 @@ import pymupdf
 def inspect_pdf_signature(path, invoice_pages=None):
     result = {
         'signature_field_present': False,
+        'signature_present': False,
         'signature_field_names': [],
         'signer_name': None,
         'signed_at': None,
@@ -21,7 +22,7 @@ def inspect_pdf_signature(path, invoice_pages=None):
         return result
     with pymupdf.open(path) as doc:
         result['pdf_signature_flags'] = doc.get_sigflags()
-        indices = invoice_pages if invoice_pages else list(range(1, doc.page_count + 1))
+        indices = invoice_pages or []
         for number in indices:
             if not isinstance(number, int) or number < 1 or number > doc.page_count:
                 continue
@@ -29,6 +30,9 @@ def inspect_pdf_signature(path, invoice_pages=None):
             for widget in page.widgets() or []:
                 if widget.field_type == pymupdf.PDF_WIDGET_TYPE_SIGNATURE:
                     result['signature_field_present'] = True
+                    # An empty signature widget is not evidence of signing.
+                    if getattr(widget, 'is_signed', False) is True:
+                        result['signature_present'] = True
                     if widget.field_name not in result['signature_field_names']:
                         result['signature_field_names'].append(widget.field_name)
             # Use native text only for visible signer label; no OCR claim.

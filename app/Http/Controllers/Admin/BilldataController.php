@@ -2015,14 +2015,9 @@ public function storeValidatedData(Request $request)
 			$entry = Billdata::findOrFail($request->id);
 
 			// Update freight invoice details
-			$entry->freight_invoice_no =
-				$request->freight_invoice_no;
-
-			$entry->freight_invoice_date =
-				$request->freight_invoice_date;
-
-			$entry->freight_amount =
-				$request->freight_amount;
+			$entry->freight_invoice_no = $request->freight_invoice_no;
+			$entry->freight_invoice_date = $request->freight_invoice_date;
+			$entry->freight_amount = $request->freight_amount;
 
 			/*
 			 * UPDATE INVOICE FILE
@@ -2031,17 +2026,11 @@ public function storeValidatedData(Request $request)
 
 				$file = $request->file('freight_invoice_file');
 
-				$filename = time() .
-					'_invoice_' .
-					$file->getClientOriginalName();
+				$filename = time() . '_invoice_' . $file->getClientOriginalName();
 
-				$file->move(
-					public_path('uploads/invoice'),
-					$filename
-				);
+				$file->move( public_path('uploads/invoice'), $filename);
 
-				$entry->freight_invoice_file =
-					'uploads/invoice/' . $filename;
+				$entry->freight_invoice_file = 'uploads/invoice/' . $filename;
 			}
 
 			/*
@@ -2051,17 +2040,11 @@ public function storeValidatedData(Request $request)
 
 				$file = $request->file('pod_file');
 
-				$filename = time() .
-					'_pod_' .
-					$file->getClientOriginalName();
+				$filename = time() . '_pod_' . $file->getClientOriginalName();
 
-				$file->move(
-					public_path('uploads/pod'),
-					$filename
-				);
+				$file->move(public_path('uploads/pod'), $filename );
 
-				$entry->pod_file =
-					'uploads/pod/' . $filename;
+				$entry->pod_file = 'uploads/pod/' . $filename;
 			}
 
 			/*
