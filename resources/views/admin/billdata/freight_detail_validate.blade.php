@@ -167,6 +167,8 @@
 				   
                   <form method="POST" action="{{ route('admin.freight.store') }}" id="freightValidationForm">
 				    @csrf
+                    <input type="hidden" name="validation_mode" id="validationMode" value="manual">
+					
 					<div class="table-responsive-fixed border rounded shadow-sm bg-white consign-data-table table-container">						    
 								<table class="table table-bordered border-dark table-hover billDataTable1" id="table">
 								  <thead>
@@ -249,26 +251,28 @@
 											@endif
 											</td>
 											
-											<input type="hidden" class="freight-amount" value="{{ $billdata->freight_amount }}">
+											
 											 
 											<td><input type="checkbox" class="validate-checkbox"></td>
 											<td><input type="checkbox" class="submit-checkbox" disabled></td>
 											<td><input type="checkbox" class="return-checkbox" disabled></td>
 											<td>
 											<input type="hidden" class="row-id" value="{{ $billdata->id }}">
+                                            <input type="hidden" class="freight-amount" value="{{ $billdata->freight_amount }}">
 											<div class="status"></div>
 											</td>
-											<td><input type="text" name="remark[]" class="form-control remark"></td>
+											<td><input type="text" name="remark[]" class="form-control remark">
 											
 										<input type="hidden" name="validated_ids[]" class="validated-id" value="">
 										<input type="hidden" name="submitted_ids[]" class="submitted-id" value="">
 										<input type="hidden" name="returned_ids[]" class="returned-id" value="">
 										<input type="hidden" name="remarks[]" class="remark-input" value="">
+                                        </td>
 										</tr>
 									  
 							  @endforeach
 							  @else
-								  <tr><td colspan="19">No data found</td></tr>
+								  <tr><td colspan="21">No data found</td></tr>
 							  @endif
 							  
 						   </tbody>
@@ -279,7 +283,7 @@
 					<div class="row text-right">
 						<div class="col-md-12">
 							<button type="button" class="btn btn-primary" id="validateBtn">Validate</button>
-							<button type="submit" class="btn btn-success">Send For Approval</button>					
+							<button type="submit" class="btn btn-success"><i class="fas fa-check-circle"></i>Send For Approval</button>
 						</div>
 					</div>
 					@endif
@@ -382,11 +386,11 @@
 							<td>{!! ($updatedbilldata->validated_status=='submitted') 
 									? '<span style="color: green;">&#9989;</span>' 
 									: '<span style="color: red;">&#10060;</span>' 
-								!!}</td></td>
+								!!}</td>
 							<td>{!! ($updatedbilldata->submit==1) 
 									? '<span style="color: green;">&#9989;</span>' 
 									: '<span style="color: red;">&#10060;</span>' 
-								!!}</td></td>
+								!!}</td>
 							<td>{!! ($updatedbilldata->f_return==1) 
 									? '<span style="color: green;">&#9989;</span>' 
 									: '<span style="color: red;">&#10060;</span>' 
@@ -400,7 +404,7 @@
 								  
 						  @endforeach
 						  @else
-							  <tr><td colspan="15">No data found</td></tr>
+							  <tr><td colspan="18">No data found</td></tr>
 						  @endif
 						  
 					   </tbody>
@@ -423,6 +427,20 @@
 
 
 <script>
+function resetFreightValidationRows() {
+    document.querySelectorAll('#table tbody tr[data-id]').forEach(row => {
+        delete row.dataset.ocrStatus;
+        delete row.dataset.validationMode;
+        row.classList.remove('table-danger', 'table-success', 'table-warning');
+        row.querySelector('.status').textContent = '';
+        row.querySelector('.status').className = 'status';
+        ['.submit-checkbox', '.return-checkbox'].forEach(selector => {
+            const cb = row.querySelector(selector);
+            cb.checked = false;
+            cb.disabled = true;
+        });
+    });
+}
 document.getElementById('selectAllValidate').addEventListener('change', function () {
     const checked = this.checked;
     document.querySelectorAll('.validate-checkbox').forEach(cb => cb.checked = checked);
@@ -442,10 +460,10 @@ document.getElementById('selectAllReturn').addEventListener('change', function (
     });
 });
 
-document.getElementById('validateBtn').addEventListener('click', function () {
+document.getElementById('validateBtn')?.addEventListener('click', function () {
     const data = [];
 
-    document.querySelectorAll('tbody tr').forEach(row => {
+    document.querySelectorAll('#table tbody tr[data-id]').forEach(row => {
         const checkbox = row.querySelector('.validate-checkbox');
 
         if (checkbox && checkbox.checked) {
@@ -467,6 +485,12 @@ document.getElementById('validateBtn').addEventListener('click', function () {
         return;
     }
 
+    document.getElementById('validationMode').value = 'manual';
+    document.dispatchEvent(new Event('freightManualValidation'));
+    resetFreightValidationRows();
+    const aiButton = document.getElementById('startFreightOcr');
+    if (aiButton) aiButton.disabled = true;
+    this.disabled = true;
     Swal.fire({
         title: 'Validating...',
         text: 'Please wait while selected records are being validated.',
@@ -484,7 +508,12 @@ document.getElementById('validateBtn').addEventListener('click', function () {
         },
         body: JSON.stringify({ rows: data })
     })
-    .then(response => response.json())
+    .then(async response => {
+        if (!response.ok) throw new Error('Validation request failed');
+        const result = await response.json();
+        if (!Array.isArray(result)) throw new Error('Invalid validation response');
+        return result;
+    })
     .then(result => {
         let validCount = 0;
         let invalidCount = 0;
@@ -499,7 +528,9 @@ document.getElementById('validateBtn').addEventListener('click', function () {
 
             const found = result.find(r => r.id == rowId);
 
-            if (found) {
+            if (found && data.some(item => String(item.id) === rowId) && document.getElementById('validationMode').value === 'manual') {
+                delete row.dataset.ocrStatus;
+                row.dataset.validationMode = 'manual';
                 if (found.valid) {
                     validCount++;
 
@@ -546,11 +577,28 @@ document.getElementById('validateBtn').addEventListener('click', function () {
         });
 
         console.error(error);
+    }).finally(() => {
+        if (aiButton) aiButton.disabled = false;
+        this.disabled = false;
     });
 });
 
 document.getElementById('freightValidationForm').addEventListener('submit', function (e) {
-    document.querySelectorAll('tbody tr').forEach(row => {
+    if (e.defaultPrevented) return;
+    const mode = document.getElementById('validationMode').value;
+    const rows = Array.from(document.querySelectorAll('#table tbody tr[data-id]'));
+    const selected = rows.filter(row => row.querySelector('.validate-checkbox').checked);
+    if (!selected.length || selected.some(row => {
+        const submit = row.querySelector('.submit-checkbox');
+        const returned = row.querySelector('.return-checkbox');
+        return row.dataset.validationMode !== mode ||
+            Number(submit.checked && !submit.disabled) + Number(returned.checked && !returned.disabled) !== 1;
+    })) {
+        e.preventDefault();
+        Swal.fire('Validation required', 'Validate all selected records using the same method and select either Submit or Return for each record.', 'warning');
+        return;
+    }
+    rows.forEach(row => {
         const id = row.getAttribute('data-id');
         const validateCb = row.querySelector('.validate-checkbox');
         const submitCb = row.querySelector('.submit-checkbox');
@@ -560,8 +608,8 @@ document.getElementById('freightValidationForm').addEventListener('submit', func
         if (!id || !validateCb || !submitCb || !returnCb) return;
 
         row.querySelector('.validated-id').value = validateCb.checked ? id : '';
-        row.querySelector('.submitted-id').value = (submitCb.checked && !submitCb.disabled) ? id : '';
-        row.querySelector('.returned-id').value = (returnCb.checked && !returnCb.disabled) ? id : '';
+        row.querySelector('.submitted-id').value = (validateCb.checked && submitCb.checked && !submitCb.disabled) ? id : '';
+        row.querySelector('.returned-id').value = (validateCb.checked && returnCb.checked && !returnCb.disabled) ? id : '';
 
         if (remarkInput) {
             row.querySelector('.remark-input').value = remarkInput.value;
@@ -596,7 +644,7 @@ Swal.fire({
 Swal.fire({
     icon: 'error',
     title: 'Validation Error',
-    html: `{!! implode('<br>', $errors->all()) !!}`,
+    text: @json(implode(' ', $errors->all())),
     confirmButtonColor: '#d33'
 });
 </script>

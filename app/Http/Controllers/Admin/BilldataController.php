@@ -1191,6 +1191,23 @@ class BilldataController extends Controller
 			$expectedAmount = (int)$entry->a_amount;
 
 			$lr_no = $entry->lr_no;
+			
+			    // Check duplicate freight invoice number
+			$existingInvoice = Billdata::where('freight_invoice_no', $freightInvoiceNo)
+				->where('id', '!=', $entry->id)
+				->first();
+
+			if ($existingInvoice) {
+				$invoiceErrors[] = [
+					'id' => $entry->id,
+					'order_ref_no' => $entry->ref1 ?? 'N/A',
+					'lr_no' => $lr_no,
+					'invoice_no' => $freightInvoiceNo,
+					'existing_lr_no' => $existingInvoice->lr_no,
+					'message' => "Invoice number {$freightInvoiceNo} already exists in the database."
+				];
+				continue;
+			}
 
 			// Validate Freight Invoice Date (dd/mm/yyyy)
 
@@ -1407,11 +1424,8 @@ class BilldataController extends Controller
 			$mode = strtolower(trim((string) $entry->custom));
 
 			// ADHOC approval file is mandatory for FTL only
-			if (
-				$mode === 'ftl' &&
-				$entry->freight_type === 'ADHOC' &&
-				empty($entry->approval_file)
-			) {
+			if ($mode === 'ftl' && $entry->freight_type === 'ADHOC' && empty($entry->approval_file)	) 
+			{
 				$valid = false;
 			}
 
@@ -1580,6 +1594,288 @@ class BilldataController extends Controller
 	}
 */
 
+public function storeValidatedData(Request $request)
+{
+    // Identify Manual or OCR validation
+    $request->validate(['validation_mode' => 'required|in:manual,ai',]);
+    $validationMode = $request->input('validation_mode');
+    $isAiValidation = ($validationMode === 'ai');
+
+    // Preserve original indexes for correct remark mapping
+    $validatedIds = (array) $request->input('validated_ids', []);
+
+    $submittedIds = array_values(array_filter(
+        array_map('strval', (array) $request->input('submitted_ids', [])),
+        fn($id) => trim($id) !== ''
+    ));
+
+    $returnedIds = array_values(array_filter(
+        array_map('strval', (array) $request->input('returned_ids', [])),
+        fn($id) => trim($id) !== ''
+    ));
+
+    $remarks = (array) $request->input('remark', []);
+    $returned_at = date('Y-m-d H:i:s');
+
+    // Check whether at least one valid ID is selected
+    $hasSelectedIds = false;
+
+    foreach ($validatedIds as $id) {
+        if (trim((string) $id) !== '') {
+            $hasSelectedIds = true;
+            break;
+        }
+    }
+
+    if (!$hasSelectedIds) {
+        return redirect()->back()->with(
+            'error',
+            'Please select at least one freight record before submitting.'
+        );
+    }
+
+    DB::beginTransaction();
+
+    try {
+        $created_by = Auth::user()->id;
+        $createddate = date('Y-m-d H:i:s');
+
+        foreach ($validatedIds as $index => $id) {
+
+            // Skip empty IDs without changing original indexes
+            if (trim((string) $id) === '') {
+                continue;
+            }
+
+            $entry = Billdata::find($id);
+
+            if (!$entry) {
+                continue;
+            }
+
+            // Identify the selected action
+            $isSubmitting = in_array(
+                (string) $id,
+                $submittedIds,
+                true
+            );
+
+            $isReturning = in_array(
+                (string) $id,
+                $returnedIds,
+                true
+            );
+
+            // Skip records without Submit or Return selection
+            if (!$isSubmitting && !$isReturning) {
+                continue;
+            }
+
+            // Prevent conflicting actions
+            if ($isSubmitting && $isReturning) {
+                throw new \RuntimeException(
+                    'Please select either Submit or Return for LR No. ' .
+                    $entry->lr_no
+                );
+            }
+
+            /*
+             * OCR VALIDATION
+             *
+             * Execute this block only when the user has
+             * performed OCR/AI validation.
+             *
+             * Manual validation completely skips this block.
+             */
+            if ($isAiValidation) {
+
+                $invoiceFile = trim(
+                    (string) ($entry->freight_invoice_file ?? '')
+                );
+
+                $hasInvoiceFile = ($invoiceFile !== '');
+
+                if (!$hasInvoiceFile) {
+                    throw new \RuntimeException(
+                        'Invoice document is not uploaded for LR No. ' .
+                        $entry->lr_no
+                    );
+                }
+
+                // Fetch latest OCR result
+                $ocrResult = \App\Models\FreightOcrResult::where(
+                    'billdata_id',
+                    $entry->id
+                )
+                ->orderByDesc('id')
+                ->first();
+
+                if (!$ocrResult) {
+                    throw new \RuntimeException(
+                        'Automatic invoice verification has not started for LR No. ' .
+                        $entry->lr_no .
+                        '. Please run AI validation first.'
+                    );
+                }
+
+                $ocrStatus = strtolower(
+                    trim((string) $ocrResult->status)
+                );
+
+                $ocrMessages = [
+                    'queued' =>
+                        'Automatic invoice verification has not started yet. '
+                        . 'Please wait a moment and try again. '
+                        . 'If the status does not change, contact the administrator.',
+
+                    'processing' =>
+                        'The uploaded invoice is currently being verified. '
+                        . 'Please wait until verification is completed '
+                        . 'before submitting this freight record.',
+
+                    'invalid' =>
+                        'The invoice details could not be verified successfully. '
+                        . 'Please check the invoice number, invoice date '
+                        . 'and freight amount against the uploaded invoice. '
+                        . 'Correct any differences and verify again.',
+
+                    'review' =>
+                        'This invoice requires manual review. '
+                        . 'Please check the uploaded invoice document.',
+
+                    'review_required' =>
+                        'This invoice requires manual review. '
+                        . 'Please check the uploaded invoice document.',
+
+                    'failed' =>
+                        'The system was unable to complete invoice verification. '
+                        . 'Please check that the uploaded invoice is clear '
+                        . 'and readable, then try verification again. '
+                        . 'If the problem continues, contact the administrator.',
+                ];
+
+                /*
+                 * OCR SUBMIT VALIDATION
+                 */
+                if ($isSubmitting && $ocrStatus !== 'valid') {
+
+                    $message = $ocrMessages[$ocrStatus]
+                        ?? 'Automatic invoice verification is not complete. '
+                        . 'Please check the verification result '
+                        . 'before submitting this freight record.';
+
+                    throw new \RuntimeException(
+                        'Cannot submit LR No. ' .
+                        $entry->lr_no .
+                        '. ' .
+                        $message
+                    );
+                }
+
+                /*
+                 * OCR RETURN VALIDATION
+                 */
+                if (
+                    $isReturning &&
+                    !in_array($ocrStatus, ['invalid', 'valid'], true)
+                ) {
+
+                    $returnMessages = [
+                        'queued' =>
+                            'Automatic invoice verification has not started yet. '
+                            . 'Please wait until verification is completed '
+                            . 'before returning this freight record.',
+
+                        'processing' =>
+                            'Invoice verification is currently in progress. '
+                            . 'Please wait for the verification process to finish '
+                            . 'before returning this record.',
+
+                        'review' =>
+                            'This invoice requires manual review. '
+                            . 'Please complete the review before returning this record.',
+
+                        'review_required' =>
+                            'This invoice requires manual review. '
+                            . 'Please complete the review before returning this record.',
+
+                        'failed' =>
+                            'Invoice verification could not be completed. '
+                            . 'Please resolve the verification issue '
+                            . 'before returning this freight record.',
+                    ];
+
+                    $message = $returnMessages[$ocrStatus]
+                        ?? 'Invoice verification is not complete. '
+                        . 'Please check the verification result '
+                        . 'before returning this freight record.';
+
+                    throw new \RuntimeException(
+                        'Cannot return LR No. ' .
+                        $entry->lr_no .
+                        '. ' .
+                        $message
+                    );
+                }
+            }
+
+            /*
+             * SUBMITTED
+             *
+             * Common functionality for Manual and OCR validation.
+             */
+            if ($isSubmitting) {
+
+                $entry->validated_status = 'submitted';
+                $entry->submit = 1;
+                $entry->f_return = 0;
+
+                $entry->validated_by = $created_by;
+                $entry->validated_at = $createddate;
+
+                // Existing email dispatch remains disabled
+                // Mail is sent after freight bill approval
+                // SendValidatedFreightMailJob::dispatch($entry->id);
+            }
+
+            /*
+             * RETURNED
+             *
+             * Common functionality for Manual and OCR validation.
+             */
+            elseif ($isReturning) {
+
+                $entry->validated_status = 'returned';
+                $entry->submit = 0;
+                $entry->f_return = 1;
+
+                $entry->returned_at = $returned_at;
+            }
+
+            // Preserve original row-to-remark mapping
+            $entry->validation_remark = $remarks[$index] ?? '';
+
+            $entry->save();
+        }
+
+        DB::commit();
+
+        return redirect()->back()->with(
+            'success',
+            'Records updated successfully.'
+        );
+
+    } catch (\Exception $e) {
+
+        DB::rollBack();
+
+        return redirect()->back()->with(
+            'error',
+            $e->getMessage()
+        );
+    }
+}
+
 		
 	public function storeValidatedData(Request $request)
 	{
@@ -1656,7 +1952,7 @@ class BilldataController extends Controller
 				 * A blank database field means no invoice document
 				 * was uploaded for this freight record.
 				 *
-				 * Do not check physical file existence here because
+				 * No need to check physical file existence here because
 				 * a missing file must not bypass OCR verification.
 				 */
 				$invoiceFile = trim(
@@ -1724,16 +2020,10 @@ class BilldataController extends Controller
 				 * restriction and continue with existing manual
 				 * freight validation.
 				 */
-				if (
-					$isSubmitting &&
-					$hasInvoiceFile &&
-					$ocrResult &&
-					$ocrResult->status !== 'valid'
-				) {
+				if ($isSubmitting && $hasInvoiceFile && $ocrResult && $ocrResult->status !== 'valid') 
+				{
 
-					$ocrStatus = strtolower(
-						trim((string) $ocrResult->status)
-					);
+					$ocrStatus = strtolower(trim((string) $ocrResult->status));
 
 					$message = $ocrMessages[$ocrStatus]
 						?? 'Automatic invoice verification is not complete. '
@@ -1757,20 +2047,9 @@ class BilldataController extends Controller
 				 * No invoice document:
 				 * Existing manual Return workflow remains available.
 				 */
-				if (
-					$isReturning &&
-					$hasInvoiceFile &&
-					$ocrResult &&
-					!in_array(
-						$ocrResult->status,
-						['invalid', 'valid'],
-						true
-					)
-				) {
+				if ($isReturning && $hasInvoiceFile && $ocrResult && !in_array($ocrResult->status,['invalid', 'valid'],true)) {
 
-					$ocrStatus = strtolower(
-						trim((string) $ocrResult->status)
-					);
+					$ocrStatus = strtolower( trim((string) $ocrResult->status));
 
 					$returnMessages = [
 

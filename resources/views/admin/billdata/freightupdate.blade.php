@@ -132,6 +132,25 @@
                     $saveErrors = (array) session('saveErrors', []);
                     $fileErrors = (array) session('fileErrors', []);
                 @endphp
+				@if(session('invoiceErrors') && count(session('invoiceErrors')) > 0)
+				<div class="alert alert-danger">
+					<strong>
+						<i class="fas fa-exclamation-triangle"></i>
+						Duplicate Freight Invoice Number
+					</strong>
+					<ul class="mb-0 mt-2">
+						@foreach(session('invoiceErrors') as $error)
+							<li>
+								Order Ref No: <strong>{{ $error['order_ref_no'] }}</strong> |
+								LR No: <strong>{{ $error['lr_no'] }}</strong> |
+								Invoice No: <strong>{{ $error['invoice_no'] }}</strong>
+								already exists against LR No:
+								<strong>{{ $error['existing_lr_no'] }}</strong>.
+							</li>
+						@endforeach
+					</ul>
+				</div>
+			@endif
 
                 @if(count($mismatches) || count($dateErrors) || count($saveErrors) || count($fileErrors) || $errors->any())
                     <div class="alert alert-danger alert-dismissible fade show mb-2" role="alert" style="max-height: 300px; overflow-y: auto;">
@@ -163,6 +182,26 @@
                         <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
                     </div>
                 @endif
+				
+				@if(session('invoiceErrors') && count(session('invoiceErrors')) > 0)
+					<div class="alert alert-danger">
+						<strong>
+							<i class="fas fa-exclamation-triangle"></i>
+							Duplicate Freight Invoice Number
+						</strong>
+						<ul class="mb-0 mt-2">
+							@foreach(session('invoiceErrors') as $error)
+								<li>
+									Order Ref No: <strong>{{ $error['order_ref_no'] }}</strong> |
+									LR No: <strong>{{ $error['lr_no'] }}</strong> |
+									Invoice No: <strong>{{ $error['invoice_no'] }}</strong>
+									already exists against LR No:
+									<strong>{{ $error['existing_lr_no'] }}</strong>.
+								</li>
+							@endforeach
+						</ul>
+					</div>
+				@endif
 
             </div>
           </div>

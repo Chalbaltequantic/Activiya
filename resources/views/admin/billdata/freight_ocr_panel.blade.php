@@ -3,7 +3,7 @@
         <strong>Asynchronous Invoice AI Validation</strong>
     </div>
     <div class="card-body">
-        <button type="button" class="btn btn-info" id="startFreightOcr">Validate Selected Invoices with AI</button>
+        <button type="button" class="btn btn-info" id="startFreightOcr"><i class="fas fa-robot"></i>Validate Selected Invoices with AI</button>
         <button type="button" class="btn btn-outline-warning" id="retryFreightOcr" style="display:none">Retry Failed </button>
         <div class="progress mt-3" style="height:22px">
             <div class="progress-bar" id="freightOcrProgress" style="width:0%">0%</div>
@@ -29,10 +29,11 @@
         const startButton = document.getElementById('startFreightOcr');
         const retryButton = document.getElementById('retryFreightOcr');
         const form = document.getElementById('freightValidationForm');
+        const validationMode = document.getElementById('validationMode');
         const progressBar = document.getElementById('freightOcrProgress');
         const totals = document.getElementById('freightOcrTotals');
 
-        if (!startButton || !retryButton || !form || !progressBar || !totals) {
+        if (!startButton || !retryButton || !form || !validationMode || !progressBar || !totals) {
             console.error('Freight OCR panel elements are missing.');
             return;
         }
@@ -41,6 +42,9 @@
         let timer = null;
         let completedNotice = false;
         let busy = false;
+        let starting = false;
+        let retrying = false;
+        let generation = 0;
         const seen = new Map();
         const toast = Swal.mixin({
             toast: true,
@@ -67,9 +71,22 @@
             return Array.isArray(value) ? value.join('; ') : String(value || '');
         }
 
+        document.addEventListener('freightManualValidation', function () {
+            clearInterval(timer);
+            timer = null;
+            batch = null;
+            generation++;
+            seen.clear();
+            progressBar.style.width = '0%';
+            progressBar.textContent = '0%';
+            retryButton.style.display = 'none';
+            totals.textContent = 'Manual validation selected';
+        });
+
         function render(item) {
+            if (validationMode.value !== 'ai') return;
             const row = document.querySelector('#table tbody tr[data-id="' + item.billdata_id + '"]');
-            if (!row) return;
+            if (!row || row.dataset.validationMode !== 'ai') return;
 
             const labels = {
                 valid: 'Valid',
@@ -125,11 +142,14 @@
             }
 
             row.dataset.ocrStatus = item.status;
+            row.dataset.validationMode = 'ai';
         }
 
         async function poll() {
             if (!batch || busy) return;
             busy = true;
+            const polledBatch = batch;
+            const polledGeneration = generation;
 
             try {
                 const response = await fetch(statusTemplate.replace('__BATCH__', batch), {
@@ -140,6 +160,7 @@
                 if (!response.ok) throw new Error('Status request failed');
 
                 const data = await response.json();
+                if (generation !== polledGeneration || batch !== polledBatch || validationMode.value !== 'ai') return;
                 (data.results || []).forEach(render);
 
                 const counts = data.counts || {};
@@ -168,6 +189,7 @@
                     }
                 }
             } catch (error) {
+                if (generation !== polledGeneration || batch !== polledBatch || validationMode.value !== 'ai') return;
                 console.error(error);
                 clearInterval(timer);
                 timer = null;
@@ -190,7 +212,11 @@
                 return;
             }
 
+            starting = true;
             this.disabled = true;
+            retryButton.disabled = true;
+            const manualButton = document.getElementById('validateBtn');
+            if (manualButton) manualButton.disabled = true;
 
             try {
                 const response = await fetch(startUrl, {
@@ -207,7 +233,24 @@
 
                 if (!response.ok) throw new Error(data.message || 'Cannot start batch');
 
+                if (!data.batch_id) throw new Error('Missing OCR batch ID');
+                generation++;
                 batch = data.batch_id;
+                validationMode.value = 'ai';
+                resetFreightValidationRows();
+                const batchIds = new Set(ids.map(String));
+                document.querySelectorAll('#table tbody tr[data-id]').forEach(row => {
+                    if (!batchIds.has(row.dataset.id)) return;
+                    row.dataset.validationMode = 'ai';
+                    row.dataset.ocrStatus = 'queued';
+                    const statusCell = row.querySelector('.status');
+                    statusCell.textContent = 'Queued';
+                    statusCell.className = 'status text-warning';
+                });
+                retryButton.style.display = 'none';
+                progressBar.style.width = '0%';
+                progressBar.textContent = '0%';
+                totals.textContent = 'OCR batch queued';
                 seen.clear();
                 completedNotice = false;
                 clearInterval(timer);
@@ -217,12 +260,22 @@
             } catch (error) {
                 Swal.fire('Unable to start OCR', error.message, 'error');
             } finally {
+                starting = false;
                 this.disabled = false;
+                retryButton.disabled = false;
+                if (manualButton) manualButton.disabled = false;
             }
         });
 
         retryButton.addEventListener('click', async function () {
-            if (!batch) return;
+            if (!batch || starting || retrying || validationMode.value !== 'ai') return;
+            const retryBatch = batch;
+            const retryGeneration = generation;
+            retrying = true;
+            this.disabled = true;
+            startButton.disabled = true;
+            const manualButton = document.getElementById('validateBtn');
+            if (manualButton) manualButton.disabled = true;
 
             try {
                 const response = await fetch(retryTemplate.replace('__BATCH__', batch), {
@@ -235,6 +288,7 @@
                 });
 
                 if (!response.ok) throw new Error('Retry request failed');
+                if (generation !== retryGeneration || batch !== retryBatch || validationMode.value !== 'ai') return;
 
                 completedNotice = false;
                 this.style.display = 'none';
@@ -242,14 +296,37 @@
                 timer = setInterval(poll, 3000);
                 poll();
             } catch (error) {
-                Swal.fire('Retry failed', error.message, 'error');
+                if (generation === retryGeneration && batch === retryBatch && validationMode.value === 'ai') {
+                    Swal.fire('Retry failed', error.message, 'error');
+                }
+            } finally {
+                retrying = false;
+                this.disabled = false;
+                startButton.disabled = false;
+                if (manualButton) manualButton.disabled = false;
             }
         });
 
         form.addEventListener('submit', function (event) {
-            const pending = Array.from(document.querySelectorAll('#table tbody tr[data-ocr-status]'))
-                .some(row => row.querySelector('.validate-checkbox')?.checked &&
-                    !['valid', 'invalid'].includes(row.dataset.ocrStatus));
+            if (starting || retrying) {
+                event.preventDefault();
+                Swal.fire('Please wait', 'An OCR request is in progress.', 'warning');
+                return;
+            }
+            // Manual submission must not depend on OCR status.
+            if (validationMode.value !== 'ai') return;
+            const pending = Array.from(document.querySelectorAll('#table tbody tr[data-id]'))
+                .some(row => {
+                    if (!row.querySelector('.validate-checkbox')?.checked) return false;
+                    if (row.dataset.validationMode !== 'ai') return true;
+                    const submit = row.querySelector('.submit-checkbox');
+                    const returned = row.querySelector('.return-checkbox');
+                    const isSubmitting = submit.checked && !submit.disabled;
+                    const isReturning = returned.checked && !returned.disabled;
+                    if (isSubmitting === isReturning) return true;
+                    return isSubmitting ? row.dataset.ocrStatus !== 'valid' :
+                        !['valid', 'invalid'].includes(row.dataset.ocrStatus);
+                });
 
             if (pending) {
                 event.preventDefault();
