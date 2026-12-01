@@ -62,6 +62,39 @@
         overflow-x: auto;
     }
 }
+    @media (max-width: 767.98px) {
+        #vendorPodMobileForm .pod-file-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #vendorPodMobileForm .pod-file-actions input[type=file] {
+            width: 44px;
+            min-width: 44px;
+            max-width: 44px;
+            flex: 0 0 44px;
+            height: 44px;
+            padding: 0;
+            margin: 0;
+            overflow: hidden;
+        }
+        #vendorPodMobileForm .pod-file-actions input[type=file]::file-selector-button {
+            width: 44px;
+            height: 44px;
+            margin: 0;
+        }
+        #vendorPodMobileForm .pod-file-actions .camera-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 44px;
+            height: 44px;
+            flex: 0 0 44px;
+            padding: 0;
+            margin: 0;
+            font-size: 18px;
+        }
+    }
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
@@ -143,10 +176,12 @@
                         @foreach(['pod_front' => 'POD Front *', 'pod_back' => 'POD Back *', 'other_document' => 'Other Document (Optional)'] as $field => $label)
                             <div class="pod-document">
                                 <label for="mobile_{{ $field }}">{{ $label }}</label>
-                                <input type="file" id="mobile_{{ $field }}" name="data[0][{{ $field }}]" class="form-control-file" accept=".jpg,.jpeg,.png,.webp,.pdf" @if($field !== 'other_document') required @endif>
-                                <button type="button" class="btn btn-outline-primary btn-block camera-btn" onclick="captureVendorPodPhoto('mobile_{{ $field }}')">
-                                    <i class="fas fa-camera mr-1"></i> Take Photo
-                                </button>
+                                <div class="pod-file-actions">
+                                    <input type="file" id="mobile_{{ $field }}" name="data[0][{{ $field }}]" class="form-control-file" accept=".jpg,.jpeg,.png,.webp,.pdf" @if($field !== 'other_document') required @endif>
+                                    <button type="button" class="btn btn-outline-primary camera-btn" onclick="captureVendorPodPhoto('mobile_{{ $field }}')" title="Take Photo" aria-label="Take Photo: {{ $label }}">
+                                        <i class="fas fa-camera" aria-hidden="true"></i>
+                                    </button>
+                                </div>
                                 <small class="text-muted d-block mt-2" id="mobile_{{ $field }}_status" aria-live="polite"></small>
                             </div>
                         @endforeach
