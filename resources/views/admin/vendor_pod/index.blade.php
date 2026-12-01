@@ -94,8 +94,8 @@
                                     @for($i = 0; $i < 20; $i++)
                                         <tr>
                                             <td class="row-number">{{ $i + 1 }}</td>
-                                            <td><input type="text" class="form-control form-control-sm" name="data[{{ $i }}][invoice_no]" maxlength="100" placeholder="Invoice No."></td>
-                                            <td><input type="text" class="form-control form-control-sm" name="data[{{ $i }}][lr_no]" maxlength="100" placeholder="LR/CN No."></td>
+                                            <td><input type="text" class="" name="data[{{ $i }}][invoice_no]" maxlength="100" placeholder="Invoice No."></td>
+                                            <td><input type="text" class="" name="data[{{ $i }}][lr_no]" maxlength="100" placeholder="LR/CN No."></td>
                                             {{-- POD FRONT --}}
 											<td class="file-cell">
 												<input type="file" aria-label="Attach POD Front" id="pod_front_{{ $i }}" name="data[{{ $i }}][pod_front]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
