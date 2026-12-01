@@ -309,10 +309,9 @@
 									{{-- POD Front --}}
 									<td>
 										@if($entry->pod_front_path)
-											<a href="{{ route('admin.vendor-pods.file', [$entry->id, 'front']) }}"
-											   target="_blank" rel="noopener" class="btn btn-sm btn-primary pod-preview-link" data-title="POD Front">
+											<button type="button" data-url="{{ route('admin.vendor-pods.file', [$entry->id, 'front']) }}" class="btn btn-sm btn-primary pod-preview-link" data-title="POD Front">
 												<i class="fas fa-eye"></i> Front
-											</a>
+											</button>
 										@else
 											-
 										@endif
@@ -321,10 +320,9 @@
 									{{-- POD Back --}}
 									<td>
 										@if($entry->pod_back_path)
-											<a href="{{ route('admin.vendor-pods.file', [$entry->id, 'back']) }}"
-											   target="_blank" rel="noopener" class="btn btn-sm btn-primary pod-preview-link" data-title="POD Back">
+											<button type="button" data-url="{{ route('admin.vendor-pods.file', [$entry->id, 'back']) }}" class="btn btn-sm btn-primary pod-preview-link" data-title="POD Back">
 												<i class="fas fa-eye"></i> Back
-											</a>
+											</button>
 										@else
 											-
 										@endif
@@ -333,10 +331,9 @@
 									{{-- Other Document --}}
 									<td>
 										@if($entry->other_document_path)
-											<a href="{{ route('admin.vendor-pods.file', [$entry->id, 'other']) }}"
-											   target="_blank" rel="noopener" class="btn btn-sm btn-primary pod-preview-link" data-title="Other Document">
+											<button type="button" data-url="{{ route('admin.vendor-pods.file', [$entry->id, 'other']) }}" class="btn btn-sm btn-primary pod-preview-link" data-title="Other Document">
 												<i class="fas fa-eye"></i> Other
-											</a>
+											</button>
 										@else
 											-
 										@endif
@@ -561,100 +558,109 @@ function captureVendorPodPhoto(inputId) {
         bulk.addEventListener('reset', function () { setTimeout(update, 0); });
         update();
     });
-    if (!window.jQuery || !jQuery.fn.modal) return;
-    var modal = jQuery('#podPreviewModal');
-    var body = document.getElementById('podPreviewBody');
-    var download = document.getElementById('podPreviewDownload');
-    var external = document.getElementById('podPreviewOpen');
-    var controls = modal.find('.pod-image-control');
-    var request, objectUrl, source, canvas, zoom = 1, rotation = 0;
-    function clear() {
-        if (request) request.abort();
-        request = null;
-        body.replaceChildren();
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-        objectUrl = null;
-        source = canvas = null;
-        controls.prop('disabled', true);
-        download.removeAttribute('href');
-        external.removeAttribute('href');
-    }
-    function draw() {
-        if (!source || !canvas) return;
-        var swap = rotation % 180 !== 0;
-        var w = source.naturalWidth, h = source.naturalHeight;
-        var fit = Math.min(1, Math.max(1, body.clientWidth - 40) / (swap ? h : w));
-        var scale = fit * zoom;
-        canvas.width = swap ? h : w;
-        canvas.height = swap ? w : h;
-        canvas.style.width = Math.round(canvas.width * scale) + 'px';
-        canvas.style.maxWidth = 'none';
-        var ctx = canvas.getContext('2d');
-        ctx.translate(canvas.width / 2, canvas.height / 2);
-        ctx.rotate(rotation * Math.PI / 180);
-        ctx.drawImage(source, -w / 2, -h / 2);
-    }
-    jQuery(document).on('click', '.pod-preview-link', async function (event) {
-        event.preventDefault();
-        clear();
-        zoom = 1; rotation = 0;
-        var url = this.href;
-        document.getElementById('podPreviewTitle').textContent = this.dataset.title;
-        external.href = url;
-        body.textContent = 'Loading document...';
-        modal.modal('show');
-        var current = new AbortController();
-        request = current;
-        try {
-            var response = await fetch(url, {credentials:'same-origin', signal:current.signal, cache:'no-store'});
-            if (!response.ok) throw new Error('Document unavailable');
-            var blob = await response.blob();
-            if (request !== current) return;
-            var type = blob.type.split(';')[0].toLowerCase();
-            if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(type)) throw new Error('Unsupported preview format');
-            objectUrl = URL.createObjectURL(blob);
-            download.href = objectUrl;
-            var ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'}[type];
-            download.download = this.dataset.title.replace(/[^a-z0-9]+/gi, '-') + '.' + ext;
-            body.replaceChildren();
-            if (type === 'application/pdf') {
-                var note = document.createElement('p');
-                note.className = 'small text-muted';
-                note.textContent = 'If the PDF is not displayed correctly, use Open externally or Download.';
-                var frame = document.createElement('iframe');
-                frame.title = 'PDF document preview';
-                frame.src = objectUrl;
-                body.append(note, frame);
-            } else {
-                var img = new Image();
-                img.onload = function () {
-                    if (request !== current) return;
-                    source = img;
-                    canvas = document.createElement('canvas');
-                    canvas.className = 'pod-preview-image';
-                    canvas.setAttribute('aria-label', 'Document image preview');
-                    body.appendChild(canvas);
-                    draw();
-                    controls.prop('disabled', false);
-                };
-                img.onerror = function () { if (request === current) body.textContent = 'Unable to display image. Use Open externally.'; };
-                img.src = objectUrl;
-            }
-        } catch (error) {
-            if (request === current && error.name !== 'AbortError') body.textContent = 'Unable to preview this document. Use Open externally.';
+    function initPodPreview() {
+        if (!window.jQuery || !window.jQuery.fn.modal) {
+            document.addEventListener('click', function (event) {
+                if (event.target.closest('.pod-preview-link')) alert('Document preview could not initialize. Please refresh the page.');
+            });
+            return;
         }
-    });
-    controls.on('click', function () {
-        if (!source) return;
-        var action = this.dataset.previewAction;
-        if (action === 'in') zoom = Math.min(4, zoom * 1.25);
-        if (action === 'out') zoom = Math.max(0.5, zoom / 1.25);
-        if (action === 'rotate') rotation = (rotation + 90) % 360;
-        draw();
-    });
-    modal.on('shown.bs.modal', draw);
-    modal.on('hidden.bs.modal', clear);
-    window.addEventListener('resize', draw);
+        var modal = jQuery('#podPreviewModal');
+        var body = document.getElementById('podPreviewBody');
+        var download = document.getElementById('podPreviewDownload');
+        var external = document.getElementById('podPreviewOpen');
+        var controls = modal.find('.pod-image-control');
+        var request, objectUrl, source, canvas, zoom = 1, rotation = 0;
+        function clear() {
+            if (request) request.abort();
+            request = null;
+            body.replaceChildren();
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+            objectUrl = null;
+            source = canvas = null;
+            controls.prop('disabled', true);
+            download.removeAttribute('href');
+            external.removeAttribute('href');
+        }
+        function draw() {
+            if (!source || !canvas) return;
+            var swap = rotation % 180 !== 0;
+            var w = source.naturalWidth, h = source.naturalHeight;
+            var fit = Math.min(1, Math.max(1, body.clientWidth - 40) / (swap ? h : w));
+            var scale = fit * zoom;
+            canvas.width = swap ? h : w;
+            canvas.height = swap ? w : h;
+            canvas.style.width = Math.round(canvas.width * scale) + 'px';
+            canvas.style.maxWidth = 'none';
+            var ctx = canvas.getContext('2d');
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.rotate(rotation * Math.PI / 180);
+            ctx.drawImage(source, -w / 2, -h / 2);
+        }
+        jQuery(document).on('click', '.pod-preview-link', async function (event) {
+            event.preventDefault();
+            clear();
+            zoom = 1; rotation = 0;
+            var url = this.dataset.url;
+            document.getElementById('podPreviewTitle').textContent = this.dataset.title;
+            external.href = url;
+            body.textContent = 'Loading document...';
+            modal.modal('show');
+            var current = new AbortController();
+            request = current;
+            try {
+                var response = await fetch(url, {credentials:'same-origin', signal:current.signal, cache:'no-store'});
+                if (!response.ok) throw new Error('Document unavailable');
+                var blob = await response.blob();
+                if (request !== current) return;
+                var type = blob.type.split(';')[0].toLowerCase();
+                if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(type)) throw new Error('Unsupported preview format');
+                objectUrl = URL.createObjectURL(blob);
+                download.href = objectUrl;
+                var ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'}[type];
+                download.download = this.dataset.title.replace(/[^a-z0-9]+/gi, '-') + '.' + ext;
+                body.replaceChildren();
+                if (type === 'application/pdf') {
+                    var note = document.createElement('p');
+                    note.className = 'small text-muted';
+                    note.textContent = 'If the PDF is not displayed correctly, use Open externally or Download.';
+                    var frame = document.createElement('iframe');
+                    frame.title = 'PDF document preview';
+                    frame.src = objectUrl;
+                    body.append(note, frame);
+                } else {
+                    var img = new Image();
+                    img.onload = function () {
+                        if (request !== current) return;
+                        source = img;
+                        canvas = document.createElement('canvas');
+                        canvas.className = 'pod-preview-image';
+                        canvas.setAttribute('aria-label', 'Document image preview');
+                        body.appendChild(canvas);
+                        draw();
+                        controls.prop('disabled', false);
+                    };
+                    img.onerror = function () { if (request === current) body.textContent = 'Unable to display image. Use Open externally.'; };
+                    img.src = objectUrl;
+                }
+            } catch (error) {
+                if (request === current && error.name !== 'AbortError') body.textContent = 'Unable to preview this document. Use Open externally.';
+            }
+        });
+        controls.on('click', function () {
+            if (!source) return;
+            var action = this.dataset.previewAction;
+            if (action === 'in') zoom = Math.min(4, zoom * 1.25);
+            if (action === 'out') zoom = Math.max(0.5, zoom / 1.25);
+            if (action === 'rotate') rotation = (rotation + 90) % 360;
+            draw();
+        });
+        modal.on('shown.bs.modal', draw);
+        modal.on('hidden.bs.modal', clear);
+        window.addEventListener('resize', draw);
+    }
+    if (document.readyState === 'complete') initPodPreview();
+    else window.addEventListener('load', initPodPreview, {once:true});
 })();
 </script>
 @endsection
