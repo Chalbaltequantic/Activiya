@@ -2,7 +2,8 @@
 @section('bodycontent')
 <style>
     .vendor-pod-table-wrap { overflow-x:auto; max-height:600px; }
-    .vendor-pod-table { font-size:12px; }
+    .vendor-pod-table { min-width:1150px; font-size:12px; }
+    .vendor-pod-table th, .vendor-pod-table td { white-space:nowrap; vertical-align:middle!important; padding:1px!important; }
     .vendor-pod-table thead th { position:sticky; top:0; z-index:2; }
     .vendor-pod-table .camera-btn { margin-top:4px; }
     .vendor-pod-table .row-number { min-width:38px; }
@@ -12,8 +13,6 @@
         .pod-desktop-form, .pod-desktop-label { display:none; }
         .pod-mobile-form, .pod-mobile-label { display:block; }
         .pod-mobile-form .form-control { font-size:16px; }
-        .pod-mobile-form .pod-document { border:1px solid #dce3eb; border-radius:8px; padding:12px; margin-bottom:14px; }
-        .pod-mobile-form .form-control-file { width:100%; font-size:14px; margin-bottom:10px; }
         .pod-mobile-form .camera-btn { min-height:44px; }
         .pod-mobile-form .pod-submit { min-height:46px; }
         #vendorPodTabs .nav-link { font-size:13px; }
