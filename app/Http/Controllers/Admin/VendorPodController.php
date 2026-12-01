@@ -19,7 +19,7 @@ class VendorPodController extends Controller
 
    private function isAdmin(): bool
     {
-		 $user = Auth::user();
+		 $user = Auth::guard('admin')->user();
 		if (!$user) {
 			return false;
 		}
@@ -93,8 +93,13 @@ class VendorPodController extends Controller
 
         $request->validate([
             'data' => ['required', 'array', 'max:20'],
+            'mobile_action' => ['nullable', 'in:submit,next'],
         ]);
 
+        $mobileAction = $request->input('mobile_action');
+        if ($mobileAction) {
+            $request->validate(['data' => ['required', 'array', 'size:1'], 'data.0' => ['required', 'array']]);
+        }
         $rows = $request->input('data', []);
         $inserted = 0;
         $skipped = [];
@@ -125,7 +130,7 @@ class VendorPodController extends Controller
                 'lr_no' => ['required', 'string', 'max:100'],
                 'pod_front' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
                 'pod_back' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
-                'other_document' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
+                'other_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
             ]);
 
             if ($validator->fails()) {
@@ -149,19 +154,22 @@ class VendorPodController extends Controller
 				
 				$paths['pod_front_path'] = $front->store('vendor-pods/front', 'vendor_pods');
 				$paths['pod_back_path'] = $back->store('vendor-pods/back', 'vendor_pods');
-				$paths['other_document_path'] = $other->store('vendor-pods/other', 'vendor_pods');
+				$paths['other_document_path'] = $other ? $other->store('vendor-pods/other', 'vendor_pods') : null;
+                if (!$paths['pod_front_path'] || !$paths['pod_back_path'] || ($other && !$paths['other_document_path'])) {
+                    throw new \RuntimeException('Document storage failed.');
+                }
 
                 VendorPod::create(array_merge([
                     'vendor_code' => $vendorCode,
                     'invoice_no' => $invoice,
                     'lr_no' => $lr,
                     'lr_no_key' => $lrKey,
-                    'uploaded_by' => Auth::id(),
+                    'uploaded_by' => Auth::guard('admin')->id(),
                 ], $paths));
                 $inserted++;
             } catch (\Throwable $e) {
                 foreach ($paths as $path) {
-                    if ($path) Storage::disk('local')->delete($path);
+                    if ($path) Storage::disk('vendor_pods')->delete($path);
                 }
                 unset($seenLrs[$lrKey]);
                 report($e);
@@ -169,6 +177,15 @@ class VendorPodController extends Controller
             }
         }
 
+        if ($mobileAction) {
+            if ($inserted === 1) {
+                return redirect()->route('admin.vendor-pods.index', ['tab' => $mobileAction === 'submit' ? 'list' : 'upload'])
+                    ->with('success', 'Your POD data has been uploaded successfully.');
+            }
+            return redirect()->route('admin.vendor-pods.index', ['tab' => 'upload'])
+                ->withErrors($skipped ?: ['Please complete the mandatory POD fields.'])
+                ->withInput($request->only('data'));
+        }
         return redirect()->route('admin.vendor-pods.index', ['tab' => 'upload'])
             ->with('success', $inserted . ' POD record(s) uploaded successfully.')
             ->with('rowErrors', $skipped);
@@ -184,8 +201,8 @@ class VendorPodController extends Controller
         ];
         abort_unless(isset($columns[$type]), 404);
         $path = $pod->{$columns[$type]};
-        abort_unless($path && Storage::disk('local')->exists($path), 404);
-        return Storage::disk('local')->response($path, basename($path), [
+        abort_unless($path && Storage::disk('vendor_pods')->exists($path), 404);
+        return Storage::disk('vendor_pods')->response($path, basename($path), [
             'Content-Disposition' => 'inline; filename="' . basename($path) . '"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
@@ -230,23 +247,26 @@ class VendorPodController extends Controller
             'other_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
         ]);
 
-        $changes = ['invoice_no' => trim((string) $request->invoice_no), 'updated_by' => Auth::id()];
+        $changes = ['invoice_no' => trim((string) $request->invoice_no), 'updated_by' => Auth::guard('admin')->id()];
         $newPaths = [];
         $oldPaths = [];
         try {
             foreach (['pod_front' => 'front', 'pod_back' => 'back', 'other_document' => 'other'] as $field => $folder) {
                 if (!$request->hasFile($field)) continue;
                 $column = $field . '_path';
-                $newPaths[$column] = $request->file($field)->store('vendor-pods/' . $folder, 'local');
+                $newPaths[$column] = $request->file($field)->store('vendor-pods/' . $folder, 'vendor_pods');
+                if (!$newPaths[$column]) {
+                    throw new \RuntimeException('Document storage failed.');
+                }
                 $oldPaths[$column] = $pod->{$column};
                 $changes[$column] = $newPaths[$column];
             }
             $pod->update($changes);
         } catch (\Throwable $e) {
-            foreach ($newPaths as $path) if ($path) Storage::disk('local')->delete($path);
+            foreach ($newPaths as $path) if ($path) Storage::disk('vendor_pods')->delete($path);
             throw $e;
         }
-        foreach ($oldPaths as $path) if ($path) Storage::disk('local')->delete($path);
+        foreach ($oldPaths as $path) if ($path) Storage::disk('vendor_pods')->delete($path);
         return back()->with('success', 'POD updated successfully.');
     }
 
@@ -254,7 +274,7 @@ class VendorPodController extends Controller
     {
         abort_unless($this->isAdmin(), 403);
         $pod = VendorPod::findOrFail($id);
-        $pod->deleted_by = Auth::id();
+        $pod->deleted_by = Auth::guard('admin')->id();
         $pod->save();
         $pod->delete(); // Soft delete; LR number remains permanently reserved.
         return back()->with('success', 'POD deleted from listing. LR number cannot be uploaded again.');

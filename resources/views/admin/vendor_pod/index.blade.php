@@ -10,6 +10,18 @@
     .vendor-pod-table .file-cell { min-width:220px; }
     .vendor-pod-table .camera-btn { margin-top:4px; }
     .vendor-pod-table .row-number { min-width:38px; }
+    .pod-mobile-form, .pod-mobile-label { display:none; }
+    .vendor-pod-table .camera-btn { display:none; }
+    @media (max-width: 767.98px) {
+        .pod-desktop-form, .pod-desktop-label { display:none; }
+        .pod-mobile-form, .pod-mobile-label { display:block; }
+        .pod-mobile-form .form-control { font-size:16px; }
+        .pod-mobile-form .pod-document { border:1px solid #dce3eb; border-radius:8px; padding:12px; margin-bottom:14px; }
+        .pod-mobile-form .form-control-file { width:100%; font-size:14px; margin-bottom:10px; }
+        .pod-mobile-form .camera-btn { min-height:44px; }
+        .pod-mobile-form .pod-submit { min-height:46px; }
+        #vendorPodTabs .nav-link { font-size:13px; }
+    }
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
@@ -27,7 +39,7 @@
         <div class="card-header p-2">
             <ul class="nav nav-pills" id="vendorPodTabs">
                 @unless($isAdmin)
-                    <li class="nav-item"><a class="nav-link {{ request('tab') !== 'list' ? 'active' : '' }}" data-toggle="tab" href="#uploadTab">Vendor POD Manual Upload (20 Rows)</a></li>
+                    <li class="nav-item"><a class="nav-link {{ request('tab') !== 'list' ? 'active' : '' }}" data-toggle="tab" href="#uploadTab"><span class="pod-desktop-label">Vendor POD Manual Upload (20 Rows)</span><span class="pod-mobile-label">Upload POD</span></a></li>
                 @endunless
                 <li class="nav-item"><a class="nav-link {{ $isAdmin || request('tab') === 'list' ? 'active' : '' }}" data-toggle="tab" href="#listTab">Uploaded POD Listing</a></li>
             </ul>
@@ -36,8 +48,8 @@
             <div class="tab-content">
                  @if(!$isAdmin)
                 <div class="tab-pane {{ request('tab') !== 'list' ? 'active' : '' }}" id="uploadTab">
-                    <p class="text-muted mb-2">Vendor code is automatically assigned from your login. Complete all five fields for each row. Blank or incomplete rows will be skipped; valid rows will be saved.</p>
-                    <form method="POST" action="{{ route('admin.vendor-pods.store') }}" enctype="multipart/form-data" id="vendorPodBulkForm">
+                    <p class="text-muted mb-2">Vendor code is automatically assigned from your login. Complete the four mandatory fields for each record. Other Document is optional. Blank or incomplete rows will be skipped; valid rows will be saved.</p>
+                    <form method="POST" action="{{ route('admin.vendor-pods.store') }}" enctype="multipart/form-data" id="vendorPodBulkForm" class="pod-desktop-form">
                         @csrf
                         <div class="table-responsive-fixed border rounded shadow-sm bg-white vendor-pod-table-wrap">
                             <table class="table table-bordered table-hover vendor-pod-table mb-0" id="table" style="table-layout:auto;width:auto;">
@@ -47,7 +59,7 @@
                                     <th style="background:#fce4d6;color:#0070c0;">LR/CN No *</th>
                                     <th style="background:#ddebf7;color:#0070c0;">Attach <br>POD (front) *</th>
                                     <th style="background:#ddebf7;color:#0070c0;">Attach <br>POD (back) *</th>
-                                    <th style="background:#ddebf7;color:#0070c0;">Attach <br>Other Document *</th>
+                                    <th style="background:#ddebf7;color:#0070c0;">Attach <br>Other Document (Optional)</th>
                                 </tr></thead>
                                 <tbody>
                                     @for($i = 0; $i < 20; $i++)
@@ -57,28 +69,17 @@
                                             <td><input type="text" class="form-control form-control-sm" name="data[{{ $i }}][lr_no]" maxlength="100" placeholder="LR/CN No."></td>
                                             {{-- POD FRONT --}}
 											<td class="file-cell">
-												<input type="file" id="pod_front_{{ $i }}" name="data[{{ $i }}][pod_front accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
-
-												<button type="button" class="btn btn-sm btn-primary camera-btn" onclick="captureVendorPodPhoto('pod_front_{{ $i }}')" title="Capture POD Front">
-													<i class="fas fa-camera"></i>
-												</button>
+												<input type="file" id="pod_front_{{ $i }}" name="data[{{ $i }}][pod_front]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
 											</td>
 
 											{{-- POD BACK --}}
 											<td class="file-cell">
 												<input type="file" id="pod_back_{{ $i }}" name="data[{{ $i }}][pod_back]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
-
-												<button type="button" class="btn btn-sm btn-primary camera-btn" onclick="captureVendorPodPhoto('pod_back_{{ $i }}')" title="Capture POD Back">
-													<i class="fas fa-camera"></i>
-												</button>
 											</td>
 
 											{{-- OTHER DOCUMENT --}}
 											<td class="file-cell">
 												<input type="file" id="other_document_{{ $i }}" name="data[{{ $i }}][other_document]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
-
-												<button type="button" class="btn btn-sm btn-primary camera-btn" onclick="captureVendorPodPhoto('other_document_{{ $i }}')" title="Capture Other Document"><i class="fas fa-camera"></i>
-												</button>
 											</td>
                                         </tr>
                                     @endfor
@@ -87,8 +88,43 @@
                         </div>
                         <div class="mt-3 d-flex align-items-center flex-wrap">
                             <button type="submit" class="btn btn-success mr-3" id="submitVendorPOD"><i class="fas fa-save mr-1"></i> Submit POD Records</button>
-                            <span class="text-muted">Maximum 20 rows per submission. JPG, PNG, WEBP, PDF; maximum 10 MB per file.</span>
+                            <span class="text-muted">Maximum 20 rows per submission. JPG, PNG, WEBP, PDF; maximum 2 MB per file.</span>
                         </div>
+                    </form>
+                    <form method="POST" action="{{ route('admin.vendor-pods.store') }}" enctype="multipart/form-data" id="vendorPodMobileForm" class="pod-mobile-form">
+                        @csrf
+                        <h5 class="mb-3">Upload one POD record</h5>
+                        <div class="form-group">
+                            <label for="mobile_invoice">Invoice Number *</label>
+                            <input type="text" id="mobile_invoice" name="data[0][invoice_no]" value="{{ old('data.0.invoice_no') }}" class="form-control" maxlength="100" required placeholder="Enter invoice number">
+                        </div>
+                        <div class="form-group">
+                            <label for="mobile_lr">LR/CN No. *</label>
+                            <input type="text" id="mobile_lr" name="data[0][lr_no]" value="{{ old('data.0.lr_no') }}" class="form-control" maxlength="100" required placeholder="Enter LR/CN number">
+                        </div>
+                        @foreach(['pod_front' => 'POD Front *', 'pod_back' => 'POD Back *', 'other_document' => 'Other Document (Optional)'] as $field => $label)
+                            <div class="pod-document">
+                                <label for="mobile_{{ $field }}">{{ $label }}</label>
+                                <input type="file" id="mobile_{{ $field }}" name="data[0][{{ $field }}]" class="form-control-file" accept=".jpg,.jpeg,.png,.webp,.pdf" @if($field !== 'other_document') required @endif>
+                                <button type="button" class="btn btn-outline-primary btn-block camera-btn" onclick="captureVendorPodPhoto('mobile_{{ $field }}')">
+                                    <i class="fas fa-camera mr-1"></i> Take Photo
+                                </button>
+                                <small class="text-muted d-block mt-2" id="mobile_{{ $field }}_status" aria-live="polite"></small>
+                            </div>
+                        @endforeach
+                        <p class="small text-muted">JPG, PNG, WEBP or PDF. Maximum 2 MB per file.</p>
+                        <input type="hidden" name="mobile_action" value="submit">
+                        <div class="row mx-n1">
+                            <div class="col-5 px-1">
+                                <button type="submit" data-action="submit" class="btn btn-outline-success btn-block pod-submit"><i class="fas fa-save mr-1"></i> Submit</button>
+                            </div>
+                            <div class="col-7 px-1">
+                                <button type="submit" data-action="next" class="btn btn-success btn-block pod-submit">Submit &amp; Next <i class="fas fa-arrow-right ml-1"></i></button>
+                            </div>
+                        </div>
+                        @if($errors->any())
+                            <small class="text-muted d-block mt-2">Please select or capture your documents again before submitting.</small>
+                        @endif
                     </form>
                 </div>
                 @endif
@@ -209,27 +245,57 @@ function captureVendorPodPhoto(inputId) {
     if (!target) return;
     var camera = document.createElement('input');
     camera.type = 'file';
-    camera.accept = 'image/*';
-    camera.capture = 'environment';
+    camera.accept = 'image/jpeg,image/png,image/webp';
+    camera.setAttribute('capture', 'environment');
     camera.onchange = function () {
         if (!camera.files || !camera.files.length) return;
-        var dt = new DataTransfer();
-        dt.items.add(camera.files[0]);
-        target.files = dt.files;
+        try {
+            var transfer = new DataTransfer();
+            transfer.items.add(camera.files[0]);
+            target.files = transfer.files;
+            target.dispatchEvent(new Event('change', { bubbles: true }));
+        } catch (error) {
+            alert('Camera transfer is not supported by this browser. Please use Choose File to select your photo.');
+        }
     };
     camera.click();
 }
 (function () {
-    var form = document.getElementById('vendorPodBulkForm');
-    if (!form) return;
-    form.addEventListener('submit', function (event) {
-        var hasData = Array.from(form.querySelectorAll('tbody tr')).some(function (tr) {
-            return Array.from(tr.querySelectorAll('input')).some(function (input) {
-                return input.type === 'file' ? input.files.length > 0 : input.value.trim() !== '';
+    var bulk = document.getElementById('vendorPodBulkForm');
+    var mobile = document.getElementById('vendorPodMobileForm');
+    if (!bulk || !mobile) return;
+    [bulk, mobile].forEach(function (form) {
+        form.querySelectorAll('input[type=file]').forEach(function (input) {
+            input.addEventListener('change', function () {
+                var file = input.files[0];
+                var status = document.getElementById(input.id + '_status');
+                if (file && file.size > 2 * 1024 * 1024) {
+                    alert('Maximum file size is 2 MB. Please select a smaller file.');
+                    input.value = '';
+                    file = null;
+                }
+                if (status) status.textContent = file ? 'Selected: ' + file.name : '';
             });
         });
-        if (!hasData) { event.preventDefault(); alert('Please enter at least one POD row.'); return; }
-        document.getElementById('submitVendorPOD').disabled = true;
+        form.addEventListener('submit', function (event) {
+            var hasData = Array.from(form.querySelectorAll('input:not([type=hidden])')).some(function (input) {
+                return input.type === 'file' ? input.files.length > 0 : input.value.trim() !== '';
+            });
+            if (!hasData) {
+                event.preventDefault();
+                alert('Please enter at least one POD record.');
+                return;
+            }
+            if (form === mobile) {
+                form.elements.mobile_action.value = event.submitter && event.submitter.dataset.action === 'next' ? 'next' : 'submit';
+            }
+            form.querySelectorAll('button[type=submit]').forEach(function (button) { button.disabled = true; });
+        });
+    });
+    window.addEventListener('pageshow', function () {
+        [bulk, mobile].forEach(function (form) {
+            form.querySelectorAll('button[type=submit]').forEach(function (button) { button.disabled = false; });
+        });
     });
 })();
 </script>
