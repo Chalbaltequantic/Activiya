@@ -22,6 +22,13 @@
         .pod-mobile-form .pod-submit { min-height:46px; }
         #vendorPodTabs .nav-link { font-size:13px; }
     }
+    #uploadTab input[type=file] { color:transparent; }
+    #uploadTab input[type=file].pod-file-selected { color:#333; }
+    #uploadTab input[type=file]::file-selector-button {
+        color:transparent; font-size:0; width:36px; height:32px; cursor:pointer;
+        border:1px solid #ced4da; border-radius:4px; margin-right:8px;
+        background:#f8f9fa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23007bff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.19 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E") no-repeat center / 18px;
+    }
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
@@ -69,17 +76,17 @@
                                             <td><input type="text" class="form-control form-control-sm" name="data[{{ $i }}][lr_no]" maxlength="100" placeholder="LR/CN No."></td>
                                             {{-- POD FRONT --}}
 											<td class="file-cell">
-												<input type="file" id="pod_front_{{ $i }}" name="data[{{ $i }}][pod_front]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
+												<input type="file" aria-label="Attach POD Front" id="pod_front_{{ $i }}" name="data[{{ $i }}][pod_front]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
 											</td>
 
 											{{-- POD BACK --}}
 											<td class="file-cell">
-												<input type="file" id="pod_back_{{ $i }}" name="data[{{ $i }}][pod_back]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
+												<input type="file" aria-label="Attach POD Back" id="pod_back_{{ $i }}" name="data[{{ $i }}][pod_back]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
 											</td>
 
 											{{-- OTHER DOCUMENT --}}
 											<td class="file-cell">
-												<input type="file" id="other_document_{{ $i }}" name="data[{{ $i }}][other_document]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
+												<input type="file" aria-label="Attach Other Document" id="other_document_{{ $i }}" name="data[{{ $i }}][other_document]" accept=".jpg,.jpeg,.png,.webp,.pdf,image/*,application/pdf">
 											</td>
                                         </tr>
                                     @endfor
@@ -255,7 +262,7 @@ function captureVendorPodPhoto(inputId) {
             target.files = transfer.files;
             target.dispatchEvent(new Event('change', { bubbles: true }));
         } catch (error) {
-            alert('Camera transfer is not supported by this browser. Please use Choose File to select your photo.');
+            alert('Camera transfer is not supported by this browser. Please use the attachment icon to select your photo.');
         }
     };
     camera.click();
@@ -266,6 +273,7 @@ function captureVendorPodPhoto(inputId) {
     if (!bulk || !mobile) return;
     [bulk, mobile].forEach(function (form) {
         form.querySelectorAll('input[type=file]').forEach(function (input) {
+            input.classList.toggle('pod-file-selected', input.files.length > 0);
             input.addEventListener('change', function () {
                 var file = input.files[0];
                 var status = document.getElementById(input.id + '_status');
@@ -274,7 +282,8 @@ function captureVendorPodPhoto(inputId) {
                     input.value = '';
                     file = null;
                 }
-                if (status) status.textContent = file ? 'Selected: ' + file.name : '';
+                input.classList.toggle('pod-file-selected', Boolean(file));
+                if (status) status.textContent = file ? 'Photo/document attached' : '';
             });
         });
         form.addEventListener('submit', function (event) {
