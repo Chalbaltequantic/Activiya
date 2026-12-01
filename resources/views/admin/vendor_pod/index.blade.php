@@ -57,7 +57,6 @@
                         <div class="table-responsive-fixed border rounded shadow-sm bg-white vendor-pod-table-wrap">
                             <table class="table table-bordered table-hover vendor-pod-table mb-0" id="table" style="table-layout:auto;width:auto;">
                                 <thead><tr>
-                                    <th style="background:#fce4d6;color:#0070c0;">#</th>
                                     <th style="background:#fce4d6;color:#0070c0;">Invoice Number *</th>
                                     <th style="background:#fce4d6;color:#0070c0;">LR/CN No *</th>
                                     <th style="background:#ddebf7;color:#0070c0;">Attach <br>POD (front) *</th>
@@ -67,7 +66,6 @@
                                 <tbody>
                                     @for($i = 0; $i < 20; $i++)
                                         <tr>
-                                            <td class="row-number">{{ $i + 1 }}</td>
                                             <td><input type="text" class="" name="data[{{ $i }}][invoice_no]" maxlength="100" placeholder="Invoice No."></td>
                                             <td><input type="text" class="" name="data[{{ $i }}][lr_no]" maxlength="100" placeholder="LR/CN No."></td>
                                             {{-- POD FRONT --}}
