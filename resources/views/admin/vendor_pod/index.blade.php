@@ -127,6 +127,28 @@
             display: none;
         }
     }
+	
+#uploadTab .vendor-pod-table input[type="file"],
+#uploadTab .vendor-pod-table input[type="file"].pod-file-selected {
+    color: transparent !important;
+    font-size: 0 !important;
+}
+
+#uploadTab .vendor-pod-table .pod-file-name {
+    display: block;
+    max-width: 140px;
+    margin: 3px auto 0;
+    font-size: 10px;
+    line-height: 14px;
+    color: #198754;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+#uploadTab .vendor-pod-table .pod-file-name:empty {
+    display: none;
+}	
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
@@ -150,6 +172,10 @@
             </ul>
         </div>
         <div class="card-body">
+            <div id="podUploadNotice" class="alert alert-info d-none" role="status" aria-live="polite">
+                <div id="podUploadMessage"></div>
+                <div class="progress mt-2"><div id="podUploadProgress" class="progress-bar" role="progressbar" style="width:0%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">0%</div></div>
+            </div>
             <div class="tab-content">
                  @if(!$isAdmin)
                 <div class="tab-pane {{ request('tab') !== 'list' ? 'active' : '' }}" id="uploadTab">
@@ -191,7 +217,7 @@
                         </div>
                         <div class="mt-3 d-flex align-items-center flex-wrap">
                             <button type="submit" class="btn btn-success mr-3" id="submitVendorPOD"><i class="fas fa-save mr-1"></i> Submit POD Records</button>
-                            <span class="text-muted">Maximum 20 rows per submission. JPG, PNG, WEBP, PDF; maximum 2 MB per file.</span>
+                            <span class="text-muted">Maximum 20 rows per submission. JPG, PNG, WEBP, PDF; Recommended 2 MB per file. Larger images are compressed on the server. PDFs must not exceed 2 MB.</span>
                         </div>
                     </form>
                     <form method="POST" action="{{ route('admin.vendor-pods.store') }}" enctype="multipart/form-data" id="vendorPodMobileForm" class="pod-mobile-form">
@@ -235,7 +261,7 @@
                                 <small class="pod-file-status text-success" id="mobile_other_document_status" aria-live="polite"></small>
                             </div>
                         </div>
-                        <p class="small text-muted">JPG, PNG, WEBP or PDF. Maximum 2 MB per file.</p>
+                        <p class="small text-muted">JPG, PNG, WEBP or PDF. Recommended 2 MB per file. Larger images are compressed on the server. PDFs must not exceed 2 MB.</p>
                         <input type="hidden" name="mobile_action" value="submit">
                         <div class="row mx-n1">
                             <div class="col-5 px-1">
@@ -252,6 +278,26 @@
                 </div>
                 @endif
                 <div class="tab-pane {{ $isAdmin || request('tab') === 'list' ? 'active' : '' }}" id="listTab">
+                    <h5>Background upload status</h5>
+                    <div class="table-responsive mb-3">
+                        <table class="table table-bordered table-sm">
+                            <thead><tr><th>Vendor</th><th>LR/CN</th><th>Status</th><th>Progress</th><th>Message</th></tr></thead>
+                            <tbody>
+                            @forelse($uploads as $upload)
+                                <tr data-pod-upload="{{ $upload->id }}" data-status="{{ $upload->status }}">
+                                    <td>{{ $upload->vendor_code }}</td><td>{{ $upload->lr_no }}</td>
+                                    <td class="pod-status">{{ ucfirst($upload->status) }}</td>
+                                    <td class="pod-progress">{{ $upload->progress }}%</td>
+                                    <td class="pod-error">{{ $upload->error }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5">No background uploads yet.</td></tr>
+                            @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    {{ $uploads->links() }}
+                    <h5>Completed POD records</h5>
                     <form method="GET" action="{{ route('admin.vendor-pods.index') }}" class="form-inline mb-3">
                         <input type="hidden" name="tab" value="list">
                         <input type="text" name="search" value="{{ request('search') }}" class="form-control form-control-sm mr-2 mb-2" placeholder="Invoice / LR number">
@@ -386,41 +432,129 @@ function captureVendorPodPhoto(inputId) {
 (function () {
     var bulk = document.getElementById('vendorPodBulkForm');
     var mobile = document.getElementById('vendorPodMobileForm');
-    if (!bulk || !mobile) return;
-    [bulk, mobile].forEach(function (form) {
+    var notice = document.getElementById('podUploadNotice');
+    var message = document.getElementById('podUploadMessage');
+    var bar = document.getElementById('podUploadProgress');
+    var busy = false;
+    function show(text, percent, error) {
+        notice.classList.remove('d-none', 'alert-info', 'alert-danger');
+        notice.classList.add(error ? 'alert-danger' : 'alert-info');
+        message.textContent = text;
+        bar.style.width = percent + '%';
+        bar.textContent = percent + '%';
+        bar.setAttribute('aria-valuenow', percent);
+    }
+    function lock(value) {
+        busy = value;
+        [bulk, mobile].filter(Boolean).forEach(function (form) {
+            form.querySelectorAll('input, button').forEach(function (el) { el.disabled = value; });
+        });
+    }
+    window.addEventListener('beforeunload', function (event) {
+        if (busy) { event.preventDefault(); event.returnValue = ''; }
+    });
+    [bulk, mobile].filter(Boolean).forEach(function (form) {
         form.querySelectorAll('input[type=file]').forEach(function (input) {
-            input.classList.toggle('pod-file-selected', input.files.length > 0);
             input.addEventListener('change', function () {
-                var file = input.files[0];
                 var status = document.getElementById(input.id + '_status');
-                if (file && file.size > 2 * 1024 * 1024) {
-                    alert('Maximum file size is 2 MB. Please select a smaller file.');
-                    input.value = '';
-                    file = null;
-                }
-                input.classList.toggle('pod-file-selected', Boolean(file));
-                if (status) status.textContent = file ? 'Photo/document attached' : '';
+                input.classList.toggle('pod-file-selected', input.files.length > 0);
+                if (status) status.textContent = input.files.length ? 'Photo/document attached' : '';
             });
         });
         form.addEventListener('submit', function (event) {
+            event.preventDefault();
+            if (busy) return;
             var hasData = Array.from(form.querySelectorAll('input:not([type=hidden])')).some(function (input) {
                 return input.type === 'file' ? input.files.length > 0 : input.value.trim() !== '';
             });
-            if (!hasData) {
-                event.preventDefault();
-                alert('Please enter at least one POD record.');
-                return;
-            }
-            if (form === mobile) {
-                form.elements.mobile_action.value = event.submitter && event.submitter.dataset.action === 'next' ? 'next' : 'submit';
-            }
-            form.querySelectorAll('button[type=submit]').forEach(function (button) { button.disabled = true; });
+            if (!hasData) { alert('Please enter at least one POD record.'); return; }
+            var next = form === mobile && event.submitter && event.submitter.dataset.action === 'next';
+            if (form === mobile) form.elements.mobile_action.value = next ? 'next' : 'submit';
+            var data = new FormData(form);
+            lock(true);
+            show('Uploading POD documents. Please wait...', 0, false);
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', form.action);
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+            xhr.upload.onprogress = function (e) {
+                if (e.lengthComputable) show('Uploading POD documents. Please wait...', Math.round(e.loaded * 100 / e.total), false);
+            };
+            xhr.upload.onload = function () { show('Transfer complete. Waiting for server acceptance...', 100, false); };
+            xhr.onload = function () {
+                lock(false);
+                var result;
+                try { result = JSON.parse(xhr.responseText); } catch (e) { show('Server response unavailable. Check listing before retrying (HTTP '+xhr.status+').', 0, true); return; }
+                var errors = Array.isArray(result.errors) ? result.errors : Object.values(result.errors || {}).flat();
+                if (xhr.status !== 202) { show([result.message || 'Upload failed.'].concat(errors).join(' '), 0, true); return; }
+                show([result.message].concat(errors).join(' '), 100, false);
+                if (!errors.length) {
+                    form.reset();
+                    form.querySelectorAll('input[type=file]').forEach(function (input) { input.dispatchEvent(new Event('change')); });
+                }
+                if (form === mobile && !next && !errors.length) window.location.href = @json(route('admin.vendor-pods.index', ['tab'=>'list']));
+                else if (errors.length) message.textContent += ' Check listing before resubmitting accepted rows.';
+                else message.textContent += ' You may upload the next POD now.';
+            };
+            xhr.onerror = xhr.onabort = xhr.ontimeout = function () { lock(false); show('Connection interrupted. Check listing before retrying.', 0, true); };
+            xhr.send(data);
         });
     });
-    window.addEventListener('pageshow', function () {
-        [bulk, mobile].forEach(function (form) {
-            form.querySelectorAll('button[type=submit]').forEach(function (button) { button.disabled = false; });
+    var polling = false;
+    async function refreshStatuses() {
+        if (polling) return;
+        var rows = Array.from(document.querySelectorAll('[data-pod-upload]')).filter(function (row) { return ['pending','processing'].includes(row.dataset.status); });
+        if (!rows.length) return;
+        polling = true;
+        try {
+            var params = new URLSearchParams();
+            rows.forEach(function (row) { params.append('ids[]', row.dataset.podUpload); });
+            var response = await fetch(@json(route('admin.vendor-pods.status')) + '?' + params.toString(), {headers:{Accept:'application/json'},cache:'no-store'});
+            if (!response.ok) return;
+            var results = await response.json();
+            results.forEach(function (item) {
+                var row = rows.find(function (r) { return r.dataset.podUpload === String(item.id); });
+                if (!row) return;
+                row.dataset.status = item.status;
+                row.querySelector('.pod-status').textContent = item.status;
+                row.querySelector('.pod-progress').textContent = item.progress + '%';
+                row.querySelector('.pod-error').textContent = item.error || (item.status === 'completed' ? 'Saved. Refresh listing to view documents.' : '');
+            });
+        } catch (e) { /* Retry on the next poll. */ }
+        finally { polling = false; }
+    }
+    setInterval(refreshStatuses, 3000);
+    if (window.jQuery) window.jQuery('a[href="#listTab"]').on('show.bs.tab', function (event) {
+        if (busy) { event.preventDefault(); return; }
+        window.location.href = @json(route('admin.vendor-pods.index', ['tab'=>'list']));
+    });
+})();
+</script>
+
+<script>
+(function () {
+    var form = document.getElementById('vendorPodBulkForm');
+    if (!form) return;
+
+    form.querySelectorAll('input[type="file"]').forEach(function (input) {
+        var fileName = document.createElement('small');
+        fileName.className = 'pod-file-name';
+        input.insertAdjacentElement('afterend', fileName);
+
+        function updateFileName() {
+            var file = input.files && input.files[0];
+            fileName.textContent = file ? file.name : '';
+            fileName.title = file ? file.name : '';
+            input.title = file ? file.name : 'Attach document';
+        }
+
+        input.addEventListener('change', updateFileName);
+
+        form.addEventListener('reset', function () {
+            setTimeout(updateFileName, 0);
         });
+
+        updateFileName();
     });
 })();
 </script>

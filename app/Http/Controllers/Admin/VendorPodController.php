@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\VendorPod;
+use App\Models\VendorPodUpload;
+use App\Jobs\ProcessVendorPodJob;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Database\QueryException;
+use App\Services\PodImageCompressionService;
 
 class VendorPodController extends Controller
 {
@@ -61,7 +65,7 @@ class VendorPodController extends Controller
     }
 
   	
-	public function index()
+	public function index(Request $request)
 	{
 		$title = 'Vendor POD Upload';
 		$pagetitle = 'Vendor POD Upload';
@@ -76,12 +80,19 @@ class VendorPodController extends Controller
 			$query->where('vendor_code', $vendorCode);
 		}
 
-		$entries = $query->latest()->paginate(20);
+		if ($request->filled('search')) {
+            $term = $request->input('search');
+            $query->where(function ($q) use ($term) { $q->where('invoice_no','like','%'.$term.'%')->orWhere('lr_no','like','%'.$term.'%'); });
+        }
+        if ($isAdmin && $request->filled('vendor_code')) $query->where('vendor_code',$request->input('vendor_code'));
+        $entries = $query->latest()->paginate(20)->withQueryString();
+        $uploads = $this->uploadQuery()->latest()->paginate(20, ['*'], 'upload_page')->withQueryString();
 
 		return view('admin.vendor_pod.index', compact(
 			'title',
 			'pagetitle',
 			'entries',
+            'uploads',
 			'isAdmin'
 		));
 	}
@@ -93,6 +104,9 @@ class VendorPodController extends Controller
 
         $request->validate([
             'data' => ['required', 'array', 'max:20'],
+            'data.*' => ['array'],
+            'data.*.invoice_no' => ['nullable','string','max:100'],
+            'data.*.lr_no' => ['nullable','string','max:100'],
             'mobile_action' => ['nullable', 'in:submit,next'],
         ]);
 
@@ -102,6 +116,7 @@ class VendorPodController extends Controller
         }
         $rows = $request->input('data', []);
         $inserted = 0;
+        $uploadIds = [];
         $skipped = [];
         $seenLrs = [];
 
@@ -128,9 +143,9 @@ class VendorPodController extends Controller
             ], [
                 'invoice_no' => ['required', 'string', 'max:100'],
                 'lr_no' => ['required', 'string', 'max:100'],
-                'pod_front' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
-                'pod_back' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
-                'other_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
+                'pod_front' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:' . PodImageCompressionService::MAX_INPUT_KB],
+                'pod_back' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:' . PodImageCompressionService::MAX_INPUT_KB],
+                'other_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:' . PodImageCompressionService::MAX_INPUT_KB],
             ]);
 
             if ($validator->fails()) {
@@ -147,68 +162,57 @@ class VendorPodController extends Controller
 
             $paths = [];
             try {
-               
-				//$paths['pod_front_path'] = $front->store('vendor-pods/front', 'local');
-                //$paths['pod_back_path'] = $back->store('vendor-pods/back', 'local');
-                //$paths['other_document_path'] = $other->store('vendor-pods/other', 'local');
-				
-				$paths['pod_front_path'] = $front->store('vendor-pods/front', 'vendor_pods');
-				$paths['pod_back_path'] = $back->store('vendor-pods/back', 'vendor_pods');
-				$paths['other_document_path'] = $other ? $other->store('vendor-pods/other', 'vendor_pods') : null;
-                if (!$paths['pod_front_path'] || !$paths['pod_back_path'] || ($other && !$paths['other_document_path'])) {
-                    throw new \RuntimeException('Document storage failed.');
+                foreach (['pod_front'=>$front,'pod_back'=>$back,'other_document'=>$other] as $field=>$file) {
+                    if (!$file) continue;
+                    if ($file->getMimeType() === 'application/pdf' && $file->getSize() > PodImageCompressionService::MAX_BYTES) throw new \DomainException('PDF exceeds 2 MB.');
+                    $path = $file->storeAs('vendor-pod-staging', (string) Str::uuid(), 'local');
+                    if (!$path) throw new \RuntimeException('Temporary storage failed.');
+                    $paths[$field] = $path;
                 }
-
-                VendorPod::create(array_merge([
-                    'vendor_code' => $vendorCode,
-                    'invoice_no' => $invoice,
-                    'lr_no' => $lr,
-                    'lr_no_key' => $lrKey,
-                    'uploaded_by' => Auth::guard('admin')->id(),
-                ], $paths));
+                // Database queue must use the same database connection as this transaction.
+                $upload = DB::transaction(function () use ($vendorCode,$invoice,$lr,$lrKey,$paths) {
+                    $upload = VendorPodUpload::create(['vendor_code'=>$vendorCode,'invoice_no'=>$invoice,'lr_no'=>$lr,'lr_no_key'=>$lrKey,'uploaded_by'=>Auth::guard('admin')->id(),'files'=>$paths,'status'=>'pending']);
+                    ProcessVendorPodJob::dispatch($upload->id)->onConnection('database')->onQueue('vendor-pod')->beforeCommit();
+                    return $upload;
+                });
+                $uploadIds[] = $upload->id;
                 $inserted++;
             } catch (\Throwable $e) {
-                foreach ($paths as $path) {
-                    if ($path) Storage::disk('vendor_pods')->delete($path);
-                }
+                Storage::disk('local')->delete(array_values($paths));
                 unset($seenLrs[$lrKey]);
                 report($e);
-                $skipped[] = 'Row ' . ($i + 1) . ': Upload could not be saved. Check for duplicate LR or contact administrator.';
+                $skipped[] = 'Row '.($i+1).': '.($e instanceof \DomainException ? $e->getMessage() : 'Upload not accepted. LR may already be queued or uploaded.');
             }
+        }
+        $message = $inserted.' POD record(s) received for background processing.';
+        if ($request->expectsJson()) {
+            return response()->json(['message'=>$inserted ? $message : 'No POD records accepted.','ids'=>$uploadIds,'errors'=>$skipped], $inserted ? 202 : 422);
         }
 
         if ($mobileAction) {
             if ($inserted === 1) {
                 return redirect()->route('admin.vendor-pods.index', ['tab' => $mobileAction === 'submit' ? 'list' : 'upload'])
-                    ->with('success', 'Your POD data has been uploaded successfully.');
+                    ->with('success', 'Your POD data has been received for background processing.');
             }
             return redirect()->route('admin.vendor-pods.index', ['tab' => 'upload'])
                 ->withErrors($skipped ?: ['Please complete the mandatory POD fields.'])
                 ->withInput($request->only('data'));
         }
         return redirect()->route('admin.vendor-pods.index', ['tab' => 'upload'])
-            ->with('success', $inserted . ' POD record(s) uploaded successfully.')
+            ->with('success', $message)
             ->with('rowErrors', $skipped);
     }
 
-   /* public function file(int $id, string $type)
+    private function uploadQuery()
     {
-        $pod = $this->allowedQuery()->findOrFail($id);
-        $columns = [
-            'front' => 'pod_front_path',
-            'back' => 'pod_back_path',
-            'other' => 'other_document_path',
-        ];
-        abort_unless(isset($columns[$type]), 404);
-        $path = $pod->{$columns[$type]};
-        abort_unless($path && Storage::disk('vendor_pods')->exists($path), 404);
-        return Storage::disk('vendor_pods')->response($path, basename($path), [
-            'Content-Disposition' => 'inline; filename="' . basename($path) . '"',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
-    }*/
-	
-	
+        return $this->isAdmin() ? VendorPodUpload::query() : VendorPodUpload::where('vendor_code', $this->vendorCode());
+    }
+    public function status(Request $request)
+    {
+        $data = $request->validate(['ids'=>'required|array|max:100','ids.*'=>'integer']);
+        return response()->json($this->uploadQuery()->whereIn('id',$data['ids'])->get(['id','status','progress','error','vendor_pod_id']));
+    }
+
 	public function file(int $id, string $type)
 	{
 		$pod = $this->allowedQuery()->findOrFail($id);
@@ -236,15 +240,15 @@ class VendorPodController extends Controller
 	
 	
 
-    public function update(Request $request, int $id)
+    public function update(Request $request, int $id, PodImageCompressionService $compression)
     {
         abort_unless($this->isAdmin(), 403);
         $pod = VendorPod::findOrFail($id);
         $request->validate([
             'invoice_no' => ['required', 'string', 'max:100'],
-            'pod_front' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
-            'pod_back' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
-            'other_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:2048'],
+            'pod_front' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:' . PodImageCompressionService::MAX_INPUT_KB],
+            'pod_back' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:' . PodImageCompressionService::MAX_INPUT_KB],
+            'other_document' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:' . PodImageCompressionService::MAX_INPUT_KB],
         ]);
 
         $changes = ['invoice_no' => trim((string) $request->invoice_no), 'updated_by' => Auth::guard('admin')->id()];
@@ -254,7 +258,7 @@ class VendorPodController extends Controller
             foreach (['pod_front' => 'front', 'pod_back' => 'back', 'other_document' => 'other'] as $field => $folder) {
                 if (!$request->hasFile($field)) continue;
                 $column = $field . '_path';
-                $newPaths[$column] = $request->file($field)->store('vendor-pods/' . $folder, 'vendor_pods');
+                $newPaths[$column] = $compression->store($request->file($field), $folder);
                 if (!$newPaths[$column]) {
                     throw new \RuntimeException('Document storage failed.');
                 }
@@ -264,6 +268,7 @@ class VendorPodController extends Controller
             $pod->update($changes);
         } catch (\Throwable $e) {
             foreach ($newPaths as $path) if ($path) Storage::disk('vendor_pods')->delete($path);
+            if ($e instanceof \DomainException) return back()->withErrors([$e->getMessage()])->withInput();
             throw $e;
         }
         foreach ($oldPaths as $path) if ($path) Storage::disk('vendor_pods')->delete($path);

@@ -1058,5 +1058,8 @@ Route::group(['as' => 'admin.', 'prefix' => 'admin/'], function () {
     Route::put('vendor-pods/{id}', [VendorPodController::class, 'update'])->whereNumber('id')->name('vendor-pods.update');
     Route::delete('vendor-pods/{id}', [VendorPodController::class, 'destroy'])->whereNumber('id')->name('vendor-pods.destroy');
 	
+	Route::get('vendor-pods/status', [VendorPodController::class, 'status'])->name('vendor-pods.status');
+
+	
 });
 
