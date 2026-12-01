@@ -18,7 +18,14 @@ class ProcessVendorPodJob implements ShouldQueue
     public $tries = 3;
     public $timeout = 240;
     public $backoff = 30;
-    public function __construct(public int $uploadId) {}
+	
+    public function __construct(public int $uploadId) {
+		
+		$this->onConnection('vendor_pod');
+		$this->onQueue('vendor-pod');
+	}
+	
+	
     public function middleware(): array
     {
         return [(new WithoutOverlapping('vendor-pod-'.$this->uploadId))->releaseAfter(30)->expireAfter(300)];

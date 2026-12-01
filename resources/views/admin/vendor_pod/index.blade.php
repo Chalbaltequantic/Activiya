@@ -127,28 +127,6 @@
             display: none;
         }
     }
-	
-#uploadTab .vendor-pod-table input[type="file"],
-#uploadTab .vendor-pod-table input[type="file"].pod-file-selected {
-    color: transparent !important;
-    font-size: 0 !important;
-}
-
-#uploadTab .vendor-pod-table .pod-file-name {
-    display: block;
-    max-width: 140px;
-    margin: 3px auto 0;
-    font-size: 10px;
-    line-height: 14px;
-    color: #198754;
-    white-space: normal;
-    overflow-wrap: anywhere;
-    text-align: center;
-}
-
-#uploadTab .vendor-pod-table .pod-file-name:empty {
-    display: none;
-}	
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
@@ -332,7 +310,7 @@
 									<td>
 										@if($entry->pod_front_path)
 											<a href="{{ route('admin.vendor-pods.file', [$entry->id, 'front']) }}"
-											   target="_blank" rel="noopener" class="btn btn-sm btn-primary">
+											   target="_blank" rel="noopener" class="btn btn-sm btn-primary pod-preview-link" data-title="POD Front">
 												<i class="fas fa-eye"></i> Front
 											</a>
 										@else
@@ -344,7 +322,7 @@
 									<td>
 										@if($entry->pod_back_path)
 											<a href="{{ route('admin.vendor-pods.file', [$entry->id, 'back']) }}"
-											   target="_blank" rel="noopener" class="btn btn-sm btn-primary">
+											   target="_blank" rel="noopener" class="btn btn-sm btn-primary pod-preview-link" data-title="POD Back">
 												<i class="fas fa-eye"></i> Back
 											</a>
 										@else
@@ -356,7 +334,7 @@
 									<td>
 										@if($entry->other_document_path)
 											<a href="{{ route('admin.vendor-pods.file', [$entry->id, 'other']) }}"
-											   target="_blank" rel="noopener" class="btn btn-sm btn-primary">
+											   target="_blank" rel="noopener" class="btn btn-sm btn-primary pod-preview-link" data-title="Other Document">
 												<i class="fas fa-eye"></i> Other
 											</a>
 										@else
@@ -531,31 +509,152 @@ function captureVendorPodPhoto(inputId) {
 })();
 </script>
 
+<style>
+#podPreviewModal .modal-dialog { max-width:1000px; }
+#podPreviewModal .modal-content { height:88vh; }
+#podPreviewModal .modal-body { overflow:auto; min-height:0; background:#f3f4f6; }
+#podPreviewModal .pod-preview-image { display:block; max-width:100%; margin:auto; }
+#podPreviewModal iframe { width:100%; height:100%; min-height:240px; border:0; }
+#podPreviewModal .modal-footer { flex-wrap:wrap; }
+@media (max-width:767.98px) {
+    #podPreviewModal .modal-dialog { margin:0; max-width:none; }
+    #podPreviewModal .modal-content { height:100vh; height:100dvh; border-radius:0; }
+    #podPreviewModal .modal-footer { justify-content:center; padding:8px; }
+}
+@media (min-width:768px) {
+    #uploadTab .vendor-pod-table input[type=file] { color:transparent!important; font-size:0!important; }
+    #uploadTab .vendor-pod-table .pod-file-name { display:block; max-width:140px; margin:3px auto 0; font-size:10px; line-height:14px; color:#198754; white-space:normal; overflow-wrap:anywhere; text-align:center; }
+    #uploadTab .vendor-pod-table .pod-file-name:empty { display:none; }
+}
+</style>
+<div class="modal fade" id="podPreviewModal" tabindex="-1" role="dialog" aria-labelledby="podPreviewTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="podPreviewTitle">Document Preview</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body" id="podPreviewBody" aria-live="polite"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm pod-image-control" data-preview-action="in" aria-label="Zoom in"><i class="fas fa-search-plus"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-sm pod-image-control" data-preview-action="out" aria-label="Zoom out"><i class="fas fa-search-minus"></i></button>
+                <button type="button" class="btn btn-outline-secondary btn-sm pod-image-control" data-preview-action="rotate" aria-label="Rotate"><i class="fas fa-redo"></i></button>
+                <a id="podPreviewDownload" class="btn btn-primary btn-sm" download>Download</a>
+                <a id="podPreviewOpen" class="btn btn-outline-primary btn-sm" target="_blank" rel="noopener">Open externally</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
 <script>
 (function () {
-    var form = document.getElementById('vendorPodBulkForm');
-    if (!form) return;
-
-    form.querySelectorAll('input[type="file"]').forEach(function (input) {
-        var fileName = document.createElement('small');
-        fileName.className = 'pod-file-name';
-        input.insertAdjacentElement('afterend', fileName);
-
-        function updateFileName() {
-            var file = input.files && input.files[0];
-            fileName.textContent = file ? file.name : '';
-            fileName.title = file ? file.name : '';
-            input.title = file ? file.name : 'Attach document';
+    var bulk = document.getElementById('vendorPodBulkForm');
+    if (bulk) bulk.querySelectorAll('input[type=file]').forEach(function (input) {
+        var name = document.createElement('small');
+        name.className = 'pod-file-name';
+        input.insertAdjacentElement('afterend', name);
+        function update() {
+            name.textContent = input.files.length ? input.files[0].name : '';
+            name.title = name.textContent;
         }
-
-        input.addEventListener('change', updateFileName);
-
-        form.addEventListener('reset', function () {
-            setTimeout(updateFileName, 0);
-        });
-
-        updateFileName();
+        input.addEventListener('change', update);
+        bulk.addEventListener('reset', function () { setTimeout(update, 0); });
+        update();
     });
+    if (!window.jQuery || !jQuery.fn.modal) return;
+    var modal = jQuery('#podPreviewModal');
+    var body = document.getElementById('podPreviewBody');
+    var download = document.getElementById('podPreviewDownload');
+    var external = document.getElementById('podPreviewOpen');
+    var controls = modal.find('.pod-image-control');
+    var request, objectUrl, source, canvas, zoom = 1, rotation = 0;
+    function clear() {
+        if (request) request.abort();
+        request = null;
+        body.replaceChildren();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+        source = canvas = null;
+        controls.prop('disabled', true);
+        download.removeAttribute('href');
+        external.removeAttribute('href');
+    }
+    function draw() {
+        if (!source || !canvas) return;
+        var swap = rotation % 180 !== 0;
+        var w = source.naturalWidth, h = source.naturalHeight;
+        var fit = Math.min(1, Math.max(1, body.clientWidth - 40) / (swap ? h : w));
+        var scale = fit * zoom;
+        canvas.width = swap ? h : w;
+        canvas.height = swap ? w : h;
+        canvas.style.width = Math.round(canvas.width * scale) + 'px';
+        canvas.style.maxWidth = 'none';
+        var ctx = canvas.getContext('2d');
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(rotation * Math.PI / 180);
+        ctx.drawImage(source, -w / 2, -h / 2);
+    }
+    jQuery(document).on('click', '.pod-preview-link', async function (event) {
+        event.preventDefault();
+        clear();
+        zoom = 1; rotation = 0;
+        var url = this.href;
+        document.getElementById('podPreviewTitle').textContent = this.dataset.title;
+        external.href = url;
+        body.textContent = 'Loading document...';
+        modal.modal('show');
+        var current = new AbortController();
+        request = current;
+        try {
+            var response = await fetch(url, {credentials:'same-origin', signal:current.signal, cache:'no-store'});
+            if (!response.ok) throw new Error('Document unavailable');
+            var blob = await response.blob();
+            if (request !== current) return;
+            var type = blob.type.split(';')[0].toLowerCase();
+            if (!['image/jpeg','image/png','image/webp','application/pdf'].includes(type)) throw new Error('Unsupported preview format');
+            objectUrl = URL.createObjectURL(blob);
+            download.href = objectUrl;
+            var ext = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'}[type];
+            download.download = this.dataset.title.replace(/[^a-z0-9]+/gi, '-') + '.' + ext;
+            body.replaceChildren();
+            if (type === 'application/pdf') {
+                var note = document.createElement('p');
+                note.className = 'small text-muted';
+                note.textContent = 'If the PDF is not displayed correctly, use Open externally or Download.';
+                var frame = document.createElement('iframe');
+                frame.title = 'PDF document preview';
+                frame.src = objectUrl;
+                body.append(note, frame);
+            } else {
+                var img = new Image();
+                img.onload = function () {
+                    if (request !== current) return;
+                    source = img;
+                    canvas = document.createElement('canvas');
+                    canvas.className = 'pod-preview-image';
+                    canvas.setAttribute('aria-label', 'Document image preview');
+                    body.appendChild(canvas);
+                    draw();
+                    controls.prop('disabled', false);
+                };
+                img.onerror = function () { if (request === current) body.textContent = 'Unable to display image. Use Open externally.'; };
+                img.src = objectUrl;
+            }
+        } catch (error) {
+            if (request === current && error.name !== 'AbortError') body.textContent = 'Unable to preview this document. Use Open externally.';
+        }
+    });
+    controls.on('click', function () {
+        if (!source) return;
+        var action = this.dataset.previewAction;
+        if (action === 'in') zoom = Math.min(4, zoom * 1.25);
+        if (action === 'out') zoom = Math.max(0.5, zoom / 1.25);
+        if (action === 'rotate') rotation = (rotation + 90) % 360;
+        draw();
+    });
+    modal.on('shown.bs.modal', draw);
+    modal.on('hidden.bs.modal', clear);
+    window.addEventListener('resize', draw);
 })();
 </script>
 @endsection

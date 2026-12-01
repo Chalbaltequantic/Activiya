@@ -172,7 +172,9 @@ class VendorPodController extends Controller
                 // Database queue must use the same database connection as this transaction.
                 $upload = DB::transaction(function () use ($vendorCode,$invoice,$lr,$lrKey,$paths) {
                     $upload = VendorPodUpload::create(['vendor_code'=>$vendorCode,'invoice_no'=>$invoice,'lr_no'=>$lr,'lr_no_key'=>$lrKey,'uploaded_by'=>Auth::guard('admin')->id(),'files'=>$paths,'status'=>'pending']);
-                    ProcessVendorPodJob::dispatch($upload->id)->onConnection('database')->onQueue('vendor-pod')->beforeCommit();
+                   // ProcessVendorPodJob::dispatch($upload->id)->onConnection('database')->onQueue('vendor-pod')->beforeCommit();
+				   
+				   ProcessVendorPodJob::dispatch($upload->id)->afterCommit();
                     return $upload;
                 });
                 $uploadIds[] = $upload->id;
