@@ -1,9 +1,8 @@
 @extends('admin.admin')
 @section('bodycontent')
 <style>
-    .vendor-pod-table-wrap { overflow-x:auto; max-height:600px; border:1px solid #ddd; }
-    .vendor-pod-table { min-width:1150px; font-size:12px; }
-    .vendor-pod-table th, .vendor-pod-table td { white-space:nowrap; vertical-align:middle!important; padding:6px!important; }
+    .vendor-pod-table-wrap { overflow-x:auto; max-height:600px; }
+    .vendor-pod-table { font-size:12px; }
     .vendor-pod-table thead th { position:sticky; top:0; z-index:2; }
     .vendor-pod-table .camera-btn { margin-top:4px; }
     .vendor-pod-table .row-number { min-width:38px; }
