@@ -95,6 +95,38 @@
             font-size: 18px;
         }
     }
+    @media (max-width: 767.98px) {
+        #vendorPodMobileForm .pod-mobile-row {
+            display: grid;
+            grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        #vendorPodMobileForm .pod-mobile-row > label {
+            margin: 0;
+            font-size: 13px;
+            line-height: 1.25;
+            overflow-wrap: anywhere;
+        }
+        #vendorPodMobileForm .pod-mobile-row > .form-control {
+            width: 100%;
+            min-width: 0;
+            padding: 6px 8px;
+        }
+        #vendorPodMobileForm .pod-file-actions {
+            min-width: 0;
+            flex-wrap: wrap;
+        }
+        #vendorPodMobileForm .pod-file-status {
+            font-size: 11px;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+        #vendorPodMobileForm .pod-file-status:empty {
+            display: none;
+        }
+    }
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
@@ -127,7 +159,7 @@
                         <div class="table-responsive-fixed border rounded shadow-sm bg-white vendor-pod-table-wrap">
                             <table class="table table-bordered table-hover vendor-pod-table mb-0" id="table" style="table-layout:auto;width:auto;">
                                 <thead><tr>
-                                    <th style="background:#fce4d6;color:#0070c0;">Invoice Number *</th>
+                                    <th style="background:#fce4d6;color:#0070c0;">Inv No *</th>
                                     <th style="background:#fce4d6;color:#0070c0;">LR/CN No *</th>
                                     <th style="background:#ddebf7;color:#0070c0;">Attach <br>POD (front) *</th>
                                     <th style="background:#ddebf7;color:#0070c0;">Attach <br>POD (back) *</th>
@@ -165,26 +197,44 @@
                     <form method="POST" action="{{ route('admin.vendor-pods.store') }}" enctype="multipart/form-data" id="vendorPodMobileForm" class="pod-mobile-form">
                         @csrf
                         <h5 class="mb-3">Upload one POD record</h5>
-                        <div class="form-group">
-                            <label for="mobile_invoice">Invoice Number *</label>
-                            <input type="text" id="mobile_invoice" name="data[0][invoice_no]" value="{{ old('data.0.invoice_no') }}" class="form-control" maxlength="100" required placeholder="Enter invoice number">
+                        <div class="pod-mobile-row">
+                            <label for="mobile_invoice">Inv No *</label>
+                            <input type="text" id="mobile_invoice" name="data[0][invoice_no]" value="{{ old('data.0.invoice_no') }}" class="form-control" maxlength="100" required placeholder="Invoice No.">
                         </div>
-                        <div class="form-group">
+                        <div class="pod-mobile-row">
                             <label for="mobile_lr">LR/CN No. *</label>
-                            <input type="text" id="mobile_lr" name="data[0][lr_no]" value="{{ old('data.0.lr_no') }}" class="form-control" maxlength="100" required placeholder="Enter LR/CN number">
+                            <input type="text" id="mobile_lr" name="data[0][lr_no]" value="{{ old('data.0.lr_no') }}" class="form-control" maxlength="100" required placeholder="LR/CN No.">
                         </div>
-                        @foreach(['pod_front' => 'POD Front *', 'pod_back' => 'POD Back *', 'other_document' => 'Other Document (Optional)'] as $field => $label)
-                            <div class="pod-document">
-                                <label for="mobile_{{ $field }}">{{ $label }}</label>
-                                <div class="pod-file-actions">
-                                    <input type="file" id="mobile_{{ $field }}" name="data[0][{{ $field }}]" class="form-control-file" accept=".jpg,.jpeg,.png,.webp,.pdf" @if($field !== 'other_document') required @endif>
-                                    <button type="button" class="btn btn-outline-primary camera-btn" onclick="captureVendorPodPhoto('mobile_{{ $field }}')" title="Take Photo" aria-label="Take Photo: {{ $label }}">
-                                        <i class="fas fa-camera" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                                <small class="text-muted d-block mt-2" id="mobile_{{ $field }}_status" aria-live="polite"></small>
+                        <div class="pod-mobile-row pod-document">
+                            <label for="mobile_pod_front">POD Front *</label>
+                            <div class="pod-file-actions">
+                                <input type="file" id="mobile_pod_front" name="data[0][pod_front]" class="form-control-file" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+                                <button type="button" class="btn btn-outline-primary camera-btn" onclick="captureVendorPodPhoto('mobile_pod_front')" title="Take Photo" aria-label="Take Photo: POD Front *">
+                                    <i class="fas fa-camera" aria-hidden="true"></i>
+                                </button>
+                                <small class="pod-file-status text-success" id="mobile_pod_front_status" aria-live="polite"></small>
                             </div>
-                        @endforeach
+                        </div>
+                        <div class="pod-mobile-row pod-document">
+                            <label for="mobile_pod_back">POD Back *</label>
+                            <div class="pod-file-actions">
+                                <input type="file" id="mobile_pod_back" name="data[0][pod_back]" class="form-control-file" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+                                <button type="button" class="btn btn-outline-primary camera-btn" onclick="captureVendorPodPhoto('mobile_pod_back')" title="Take Photo" aria-label="Take Photo: POD Back *">
+                                    <i class="fas fa-camera" aria-hidden="true"></i>
+                                </button>
+                                <small class="pod-file-status text-success" id="mobile_pod_back_status" aria-live="polite"></small>
+                            </div>
+                        </div>
+                        <div class="pod-mobile-row pod-document">
+                            <label for="mobile_other_document">Other Document (Optional)</label>
+                            <div class="pod-file-actions">
+                                <input type="file" id="mobile_other_document" name="data[0][other_document]" class="form-control-file" accept=".jpg,.jpeg,.png,.webp,.pdf">
+                                <button type="button" class="btn btn-outline-primary camera-btn" onclick="captureVendorPodPhoto('mobile_other_document')" title="Take Photo" aria-label="Take Photo: Other Document (Optional)">
+                                    <i class="fas fa-camera" aria-hidden="true"></i>
+                                </button>
+                                <small class="pod-file-status text-success" id="mobile_other_document_status" aria-live="polite"></small>
+                            </div>
+                        </div>
                         <p class="small text-muted">JPG, PNG, WEBP or PDF. Maximum 2 MB per file.</p>
                         <input type="hidden" name="mobile_action" value="submit">
                         <div class="row mx-n1">
