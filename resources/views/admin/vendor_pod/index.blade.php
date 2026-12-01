@@ -24,7 +24,44 @@
         border:1px solid #ced4da; border-radius:4px; margin-right:8px;
         background:#f8f9fa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23007bff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.19 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E") no-repeat center / 18px;
     }
-
+@media (min-width: 768px) {
+    #uploadTab .vendor-pod-table {
+        width: auto !important;
+        min-width: 0 !important;
+        table-layout: auto !important;
+    }
+    #uploadTab .vendor-pod-table th,
+    #uploadTab .vendor-pod-table td {
+        width: auto !important;
+        min-width: 0 !important;
+        padding: 6px 10px !important;
+        white-space: nowrap;
+        vertical-align: middle;
+    }
+    #uploadTab .vendor-pod-table input[type="text"] {
+        width: 180px !important;
+        min-width: 180px !important;
+        max-width: 180px !important;
+    }
+    #uploadTab .vendor-pod-table .file-cell {
+        width: auto !important;
+        min-width: 0 !important;
+        text-align: center;
+    }
+    #uploadTab .vendor-pod-table input[type="file"] {
+        width: 48px !important;
+        min-width: 0 !important;
+        max-width: 48px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+    #uploadTab .vendor-pod-table input[type="file"]::file-selector-button {
+        margin: 0 !important;
+    }
+    #uploadTab .vendor-pod-table-wrap {
+        overflow-x: auto;
+    }
+}
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
