@@ -5,9 +5,6 @@
     .vendor-pod-table { min-width:1150px; font-size:12px; }
     .vendor-pod-table th, .vendor-pod-table td { white-space:nowrap; vertical-align:middle!important; padding:6px!important; }
     .vendor-pod-table thead th { position:sticky; top:0; z-index:2; }
-    .vendor-pod-table input[type=text] { min-width:155px; }
-    .vendor-pod-table input[type=file] { width:195px; font-size:12px; }
-    .vendor-pod-table .file-cell { min-width:220px; }
     .vendor-pod-table .camera-btn { margin-top:4px; }
     .vendor-pod-table .row-number { min-width:38px; }
     .pod-mobile-form, .pod-mobile-label { display:none; }
@@ -29,6 +26,31 @@
         border:1px solid #ced4da; border-radius:4px; margin-right:8px;
         background:#f8f9fa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23007bff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.19 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E") no-repeat center / 18px;
     }
+	/* Compact desktop POD upload table */
+#vendorPodBulkForm .vendor-pod-table {
+    min-width: 0;
+    width: auto;
+    table-layout: auto;
+}
+#vendorPodBulkForm .vendor-pod-table .file-cell {
+    min-width: 0;
+    width: 1%;
+    text-align: center;
+}
+#vendorPodBulkForm .vendor-pod-table input[type="file"] {
+    width: 85px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 11px;
+}
+#vendorPodBulkForm input[type="file"]::file-selector-button {
+    width: 30px;
+    height: 28px;
+    margin-right: 4px;
+}
+#vendorPodBulkForm .vendor-pod-table th {
+    text-align: center;
+}
 </style>
 <div class="content-header"><div class="container-fluid">
     <h1 class="m-0">{{ $pagetitle }}</h1>
