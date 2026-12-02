@@ -70,11 +70,12 @@
 					 @if(Gate::allows('admin.ptlratedata'))
 					 <li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.transport-rate-master.index') }}" class="dropdown-item">PTL Rate Master</a></li>
 					 @endif
+					 
 					 @if(Gate::allows('admin.slab-master.index'))
 					  <li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.slab-master.index') }}" class="dropdown-item">PTL Slab Master</a></li>
 					  @endif
 					  
-					  @if(Gate::allows('admin.load-unload-master.index')) 
+					  @if(Gate::allows('admin.loadunloadmaster.index')) 
 					  <li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.load-unload-master.index') }}" class="dropdown-item">Load Unload Master</a></li>
 					 @endif
 					 
