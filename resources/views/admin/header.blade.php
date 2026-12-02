@@ -67,12 +67,16 @@
 					  @if(Gate::allows('admin.ratedata'))
 						<li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.ratedata') }}" class="dropdown-item">Rate Master</a></li>
 					 @endif
+					 @if(Gate::allows('admin.ptlratedata'))
 					 <li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.transport-rate-master.index') }}" class="dropdown-item">PTL Rate Master</a></li>
-					 
+					 @endif
+					 @if(Gate::allows('admin.slab-master.index'))
 					  <li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.slab-master.index') }}" class="dropdown-item">PTL Slab Master</a></li>
+					  @endif
 					  
-					  
+					  @if(Gate::allows('admin.load-unload-master.index')) 
 					  <li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.load-unload-master.index') }}" class="dropdown-item">Load Unload Master</a></li>
+					 @endif
 					 
 					 @if(Gate::allows('admin.truck_master.index'))
 						<li class="{{ request()->is('admin/ratedata*') ? 'active' : '' }}" style="z-index:1100;"><a href="{{ route('admin.truck_master.index') }}" class="dropdown-item">Truck Master</a></li>
@@ -150,7 +154,7 @@
 						</li>
 						@endif
 						
-						{{--	@if(Auth::user() && (Auth::user()->role_id == 8 || Auth::user()->role_id == 4 || Auth::user()->role_id==1))--}}
+						@if(Gate::allows('admin.vendorpolist.list'))
 						<li class="{{ request()->routeIs('admin.vendor-pods.*') ? 'active' : '' }}">
 							<a href="{{ route('admin.vendor-pods.index') }}" class="dropdown-item">
 								{{--<i class="nav-icon fas fa-file-upload"></i>--}}
@@ -158,7 +162,7 @@
 							</a>
 							
 						</li>
-						{{-- @endif --}}
+						@endif
 					</ul>
 				</li>
 				 @endif
@@ -425,17 +429,23 @@
 					</ul>
 				</li>
 				@endif
-							
-				<li class="nav-item dropdown">
-					<a id="dropdownSubMenu22" href="#" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="nav-link dropdown-toggle">Insurance</a>
-					<ul aria-labelledby="dropdownSubMenu22" class="dropdown-menu border-0 shadow">	
-					
-						<li class=""><a href="{{ route('admin.insurance.index') }}" class="dropdown-item">GI Consignee Upload</a></li>
-						<li class=""><a href="{{ route('admin.insurance.t-vendor') }}" class="dropdown-item">T Vendor</a></li>						
-						<li class=""><a href="{{ route('admin.insurance.claim-bills') }}" class="dropdown-item">Insurance Claim</a></li>						
-					 </ul>
-				</li>	 
 				
+				@if(Gate::allows('admin.giconsignee.upload') || Gate::allows('admin.tvendor') || Gate::allows('admin.insurance.claim')) 	
+					<li class="nav-item dropdown">
+						<a id="dropdownSubMenu22" href="#" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" class="nav-link dropdown-toggle">Insurance</a>
+						<ul aria-labelledby="dropdownSubMenu22" class="dropdown-menu border-0 shadow">	
+						@if(Gate::allows('admin.giconsignee.upload')) 
+							<li class=""><a href="{{ route('admin.insurance.index') }}" class="dropdown-item">GI Consignee Upload</a></li>
+						@endif
+						@if(Gate::allows('admin.tvendor')) 
+							<li class=""><a href="{{ route('admin.insurance.t-vendor') }}" class="dropdown-item">T Vendor</a></li>
+						@endif
+						@if(Gate::allows('admin.insurance.claim'))
+							<li class=""><a href="{{ route('admin.insurance.claim-bills') }}" class="dropdown-item">Insurance Claim</a></li>	
+						@endif
+						 </ul>
+					</li>	 
+				@endif
 				
 				@if(Auth::check() && !empty(Auth::user()->vendor_code))
 				<li class="nav-item dropdown" id="spotbuyNotificationDropdown">
