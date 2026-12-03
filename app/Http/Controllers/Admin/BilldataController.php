@@ -1886,6 +1886,8 @@ public function storeValidatedData(Request $request)
 			'validated_at', 'validated_by',
 		]);
 	}
+	
+	
 
 	private function recordFreightHistory(Billdata $entry, string $action, array $old, ?string $remark, ?int $actor): void
 	{
