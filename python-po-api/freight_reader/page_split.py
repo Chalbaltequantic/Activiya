@@ -30,8 +30,20 @@ def page_texts(path):
 def classify(text):
     t = re.sub(r'\s+', ' ', text.upper())
     # Avoid classifying an email quoting an invoice as an invoice.
-    if any(x in t for x in ('GMAIL', 'INBOX', 'REPLY ALL', 'SENT FROM OUTLOOK', 'SUBJECT: [EXTERNAL]')):
+   # if any(x in t for x in ('GMAIL', 'INBOX', 'REPLY ALL', 'SENT FROM OUTLOOK', 'SUBJECT: [EXTERNAL]')):
+    #    return 'approval'
+
+    # Identify approval emails using email headers.
+    email_headers = sum(bool(re.search(p, text, re.I | re.M)) for p in (
+        r'^\s*FROM\s*:',
+        r'^\s*TO\s*:',
+        r'^\s*SENT\s*:',
+        r'^\s*SUBJECT\s*:',
+        r'^\s*CC\s*:',
+    ))
+    if email_headers >= 3:
         return 'approval'
+
     invoice = sum(bool(re.search(p, t)) for p in (
         r'INVOICE\s*(?:NO\.?|NUMBER)\s*[:\-]',
         r'INVOICE\s*DATED?',
