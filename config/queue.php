@@ -35,17 +35,26 @@ return [
         ],
 
         'database' => [
-            'driver' => 'database',
-            'table' => 'jobs',
-            'queue' => 'default',
-            'retry_after' => 90,
-            'after_commit' => false,
-        ],
+			'driver' => 'database',
+			'table' => 'jobs',
+			'queue' => 'default',
+			'retry_after' => 90,
+			'after_commit' => false,
+		],
+
 		'freight_ocr' => [
 			'driver' => 'database',
 			'table' => 'jobs',
 			'queue' => 'freight-ocr',
 			'retry_after' => 720,
+			'after_commit' => true,
+		],
+
+		'vendor_pod' => [
+			'driver' => 'database',
+			'table' => 'jobs',
+			'queue' => 'vendor-pod',
+			'retry_after' => 330,
 			'after_commit' => true,
 		],
 
