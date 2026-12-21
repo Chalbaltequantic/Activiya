@@ -17,3 +17,16 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+
+# Python generated files
+__pycache__/
+*.pyc
+*.pyo
+
+# Freight AI virtual environment and local files
+/python-po-api/venv-agentic/
+/python-po-api/models_agentic/
+/python-po-api/.env.agentic
+/python-po-api/invoices/
+/python-po-api/invoice_results*/

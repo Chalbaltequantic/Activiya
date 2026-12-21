@@ -111,6 +111,9 @@ Route::group(['as' => 'admin.', 'prefix' => 'admin/'], function () {
 
 	Route::post( 'freight-ocr/{batch}/retry', [App\Http\Controllers\Admin\FreightOcrController::class, 'retry'] )->name('freight-ocr.retry');
 	
+	Route::post('freight-ocr/submit', [App\Http\Controllers\Admin\FreightOcrController::class, 'submitResults'])
+    ->name('freight-ocr.submit');
+	
 	//////Edit Returned freight
 	Route::post('freight-returned/update', [App\Http\Controllers\Admin\BilldataController::class, 'updateReturnedFreightAjax'])->name('freight.returned.ajax.update');
 	

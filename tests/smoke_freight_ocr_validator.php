@@ -1,0 +1,178 @@
+<?php
+// Standalone decision tests: run with PHP CLI; no Laravel database needed.
+namespace App\Models {
+    class Billdata
+    {
+        public $freight_invoice_no = 'INV-001';
+        public $ref2 = '00012345';
+        public $lr_no = '0012345';
+        public $freight_amount = '13954.00';
+        public $a_amount = '13954.00';
+        public function getAttributes(): array
+        {
+            return get_object_vars($this);
+        }
+        public $custom = 'FTL';
+        public $freight_type = 'RC';
+        public $vendor_code = 'ABC';
+        public $consignee_code = 'SITE';
+        public $freight_invoice_file = 'uploads/invoice/sample.pdf';
+        public $freight_invoice_date = '2026-11-19';
+        public $approval_file = null;
+    }
+}
+namespace {
+    require __DIR__ . '/../app/Services/FreightGstinValidator.php';
+    require __DIR__ . '/../app/Services/FreightOcrValidator.php';
+    require __DIR__ . '/../app/Services/FreightAgenticService.php';
+    use App\Models\Billdata;
+    use App\Services\FreightOcrValidator;
+    use App\Services\FreightGstinValidator;
+    use App\Services\FreightAgenticService;
+
+    $master = new class extends FreightGstinValidator {
+        public $vendorRows;
+        public $siteRows;
+        protected function vendors(string $code): array
+        {
+            return $this->vendorRows;
+        }
+        protected function sites(string $gstin): array
+        {
+            return $this->siteRows[$gstin] ?? [];
+        }
+    };
+    $master->vendorRows = [(object) ['vendor_name' => 'Test Vendor', 'gstin_number' => '09ABCDE1234F1Z5']];
+    $master->siteRows = ['07ABCDE1234F1Z6' => [(object) ['plant_site_name' => 'Test Bill-to Site', 'plant_site_code' => 'ANOTHER',
+        'gstin_number' => '07ABCDE1234F1Z6']]];
+    $validator = new class extends FreightOcrValidator {
+        public $master;
+        protected function gstinValidator(): FreightGstinValidator
+        {
+            return $this->master;
+        }
+        public $duplicateMessage = null;
+        public function duplicate($entry): ?string
+        {
+            return $this->duplicateMessage;
+        }
+    };
+    $validator->master = $master;
+    $bill = new Billdata();
+    $data = [
+        'success' => true,
+        'invoice' => [
+            'invoice_number' => 'INV-001', 'po_number' => '00012345',
+            'lr_number' => '0012345', 'amount' => '13,954.00', 'amount_basis' => 'taxable_value',
+            'gross_amount' => '16465.72', 'tax_evidence' => ['values' => ['igst_amount' => '2511.72'], 'conflicts' => []], 'gstins_found' => ['09ABCDE1234F1Z5', '07ABCDE1234F1Z6'],
+        ],
+        'lr' => ['lr_number' => '0012345'],
+        'lr_number_match' => ['exact_match' => true],
+        'invoice_digital_signature' => ['signature_present' => true],
+        'signature_integrity' => ['status' => 'disabled', 'certificate_trust' => 'not_verified'],
+        'field_validation' => ['status' => 'valid'],
+        'lr_stamp_status' => 'not_detected',
+        'evidence' => ['stamp_exists' => null, 'stamp_candidate_detected' => false]
+    ];
+    $tests = 0;
+    function checkDecision($validator, $bill, $data, $wanted, $message = '') {
+        global $tests;
+        [$status, $reasons] = $validator->check($bill, $data);
+        if ($status !== $wanted || ($message !== '' && !str_contains(implode('; ', $reasons), $message))) {
+            throw new \RuntimeException('Test failed: ' . $wanted . ' / ' . $message . ' / ' . implode('; ', $reasons));
+        }
+        $tests++;
+    }
+    checkDecision($validator, $bill, $data, 'valid', 'LR stamp not found/readable.');
+    $candidate = $data; $candidate['lr_stamp_status'] = 'candidate_detected';
+    checkDecision($validator, $bill, $candidate, 'valid', 'LR stamp candidate detected');
+    $bad = $data; $bad['invoice_digital_signature']['signature_present'] = false;
+    checkDecision($validator, $bill, $bad, 'valid', 'Digital signature not found');
+    $bad = $data; $bad['signature_integrity']['status'] = 'integrity_failed';
+    checkDecision($validator, $bill, $bad, 'valid', 'integrity verification failed');
+    $bad = $data; $bad['lr']['lr_number'] = '12345';
+    checkDecision($validator, $bill, $bad, 'invalid', 'Independent scanned LR');
+    $bad = $data; $bad['invoice']['po_number'] = '12345';
+    checkDecision($validator, $bill, $bad, 'invalid', 'Freight PO mismatch');
+    $bad = $data; $bad['invoice']['amount'] = '13954.01';
+    checkDecision($validator, $bill, $bad, 'invalid', 'Taxable amount mismatch');
+    $bad = $data; $bad['invoice']['gstins_found'] = [];
+    checkDecision($validator, $bill, $bad, 'invalid', 'GSTINs must both be readable');
+    checkDecision($validator, $bill, $data, 'valid', 'Test Bill-to Site');
+    $bad = $data; $bad['invoice']['gstins_found'] = ['08ABCDE1234F1Z1', '07ABCDE1234F1Z6'];
+    checkDecision($validator, $bill, $bad, 'invalid', 'Vendor GSTIN mismatch');
+    $bad = $data; $bad['invoice']['gstins_found'] = ['09ABCDE1234F1Z5', '07ABCDE1234F1Z9'];
+    checkDecision($validator, $bill, $bad, 'invalid', 'not found in site master');
+    $bad = $data; $bad['invoice']['gstins_found'][] = '08ABCDE1234F1Z1';
+    checkDecision($validator, $bill, $bad, 'invalid', 'could not be identified unambiguously');
+    $bad['invoice']['customer_gstin'] = '07ABCDE1234F1Z6';
+    checkDecision($validator, $bill, $bad, 'valid', 'Customer GSTIN matched');
+    $bad = $data; $bad['invoice']['vendor_gstin'] = '07ABCDE1234F1Z6';
+    checkDecision($validator, $bill, $bad, 'invalid', 'conflicting invoice party');
+    $bad = $data; $bad['invoice']['gstin_role_conflicts'] = ['customer_gstin'];
+    checkDecision($validator, $bill, $bad, 'invalid', 'Conflicting vendor/customer GSTIN');
+    $vendorRows = $master->vendorRows;
+    $master->vendorRows = [(object) ['vendor_name' => 'Test Vendor', 'gstin_number' => null]];
+    checkDecision($validator, $bill, $data, 'invalid', 'Vendor GSTIN not updated');
+    $master->vendorRows = $vendorRows;
+    $siteRows = $master->siteRows;
+    $master->siteRows = [];
+    checkDecision($validator, $bill, $data, 'invalid', 'not found in site master');
+    $master->siteRows = $siteRows;
+    $master->siteRows['07ABCDE1234F1Z6'][] = $master->siteRows['07ABCDE1234F1Z6'][0];
+    checkDecision($validator, $bill, $data, 'invalid', 'multiple records');
+    $master->siteRows = $siteRows;
+    $bad = $data; $bad['invoice']['gross_amount'] = '16466.01';
+    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    $bad = $data; unset($bad['invoice']['gross_amount']);
+    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    $bad = $data; unset($bad['invoice']['tax_evidence']);
+    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    $bad = $data; $bad['invoice']['conflicting_fields'] = ['gross_amount'];
+    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    $bad = $data; $bad['invoice']['tax_evidence']['conflicts'] = ['igst_amount'];
+    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    $bad = $data; $bad['invoice']['amount_basis'] = 'gross_total';
+    checkDecision($validator, $bill, $bad, 'invalid', 'grand total is not substituted');
+    $bad = $data; unset($bad['invoice']['amount']);
+    $bad['invoice']['gross_amount'] = '13954.00';
+    checkDecision($validator, $bill, $bad, 'invalid', 'grand total is not substituted');
+    $changed = clone $bill; $changed->a_amount = '13955.00';
+    checkDecision($validator, $changed, $data, 'invalid', 'Taxable amount mismatch');
+    $changed = clone $bill; $changed->a_amount = null;
+    checkDecision($validator, $changed, $data, 'invalid', 'a_amount) missing');
+    $changed = clone $bill; $changed->a_amount = 'not available';
+    checkDecision($validator, $changed, $data, 'invalid', 'a_amount) missing');
+    $changed = clone $bill; $changed->freight_amount = '16466.00';
+    checkDecision($validator, $changed, $data, 'valid', 'Taxable amount matched: Database 13954.00, Invoice 13954.00');
+    $changed->freight_amount = null;
+    checkDecision($validator, $changed, $data, 'valid', 'Taxable amount matched');
+    $certificate = $data; $certificate['signature_integrity'] = ['status' => 'integrity_valid', 'certificate_trust' => 'locally_trusted'];
+    checkDecision($validator, $bill, $certificate, 'valid', 'certificate trusted locally');
+    $certificate['signature_integrity']['certificate_trust'] = 'invalid';
+    checkDecision($validator, $bill, $certificate, 'valid', 'certificate invalid');
+    $bad = $data; $bad['invoice']['conflicting_fields'] = ['po_number'];
+    checkDecision($validator, $bill, $bad, 'invalid', 'Conflicting invoice');
+    $bad = $data; $bad['field_validation']['status'] = 'review_required';
+    checkDecision($validator, $bill, $bad, 'review_required', 'manual review required');
+    $bad = $data; unset($bad['field_validation']);
+    checkDecision($validator, $bill, $bad, 'invalid', 'extraction checks did not pass');
+    $duplicate = $validator; $duplicate->duplicateMessage = 'Duplicate invoice';
+    checkDecision($duplicate, $bill, $data, 'invalid', 'Duplicate invoice');
+    $validator->duplicateMessage = null;
+    $adhoc = clone $bill; $adhoc->freight_type = 'ADHOC';
+    checkDecision($validator, $adhoc, $data, 'invalid', 'Approval document is mandatory');
+    $service = new FreightAgenticService();
+    $a = $service->fingerprint($bill, str_repeat('a', 64));
+    $changed = clone $bill; $changed->a_amount = '13954.01';
+    $changedFreight = clone $bill; $changedFreight->freight_amount = '16466.00';
+    if ($service->expected($changedFreight)['freight_amount'] !== '13954.00' ||
+        $service->expected($changed)['freight_amount'] !== '13954.01' ||
+        $a === $service->fingerprint($changed, str_repeat('a', 64)) ||
+        $a === $service->fingerprint($changedFreight, str_repeat('a', 64)) ||
+        $a === $service->fingerprint($bill, str_repeat('b', 64))) {
+        throw new \RuntimeException('Fingerprint failed to detect changes.');
+    }
+    $tests++;
+    echo "$tests decision/fingerprint tests passed.\n";
+}

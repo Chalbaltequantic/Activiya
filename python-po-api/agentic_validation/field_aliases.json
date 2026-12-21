@@ -1,0 +1,2457 @@
+{
+  "schema_version": "3.0",
+  "fields": {
+    "invoice_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Invoice No",
+        "Invoice Number",
+        "Invoice #",
+        "Inv No",
+        "Inv Number",
+        "Inv #",
+        "Inv. No.",
+        "Tax Invoice No",
+        "Tax Invoice Number",
+        "Tax Inv No",
+        "Bill No",
+        "Bill Number",
+        "Bill #",
+        "Freight Bill No",
+        "Freight Invoice No",
+        "Freight Invoice Number",
+        "Transport Invoice No",
+        "Transport Bill No",
+        "Service Invoice No",
+        "Service Bill No",
+        "GST Invoice No",
+        "GST Bill No",
+        "Invoice Ref No",
+        "Invoice Reference No",
+        "Invoice Serial No",
+        "Bill Serial No",
+        "Document Invoice Number",
+        "Invoice ID",
+        "Invoice Sl No",
+        "Invoice S No",
+        "Invoice Sr No",
+        "Inv Num",
+        "Inv. Num.",
+        "Bill Num",
+        "Tax Bill No",
+        "Invoice Ref",
+        "Freight Bill Number",
+        "Transport Bill Number",
+        "Tax Bill Number",
+        "GST Invoice Number",
+        "Freight Inv No",
+        "Freight Inv Number",
+        "Service Bill Number",
+        "Inv Serial Number",
+        "Tax Inv Number",
+        "Invoice Reference Number",
+        "Invoice Document Number",
+        "Invoice Document No",
+        "InvoiceNo",
+        "InvoiceNumber",
+        "BillNo",
+        "BillNumber",
+        "FreightInvoiceNo"
+      ],
+      "note": "Issuer's freight invoice; not customer goods invoice."
+    },
+    "invoice_date": {
+      "type": "date",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Invoice Date",
+        "Inv Date",
+        "Inv. Dt.",
+        "Invoice Dt",
+        "Tax Invoice Date",
+        "Tax Inv Date",
+        "Bill Date",
+        "Bill Dt",
+        "Freight Invoice Date",
+        "Freight Bill Date",
+        "Transport Invoice Date",
+        "Date of Invoice",
+        "Date of Issue",
+        "Invoice Issued On",
+        "Billing Date",
+        "Invoice Dated",
+        "Bill Dated",
+        "Inv Dt",
+        "Bill Dt.",
+        "Date of Bill",
+        "Date of Billing",
+        "Bill Issued On",
+        "Freight Inv Date",
+        "GST Invoice Date",
+        "Invoice Issue Date",
+        "InvoiceDate",
+        "InvoiceDt",
+        "BillDate",
+        "BillDt"
+      ],
+      "note": ""
+    },
+    "po_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Freight PO No",
+        "Freight PO Number",
+        "Freight Purchase Order No",
+        "Freight Purchase Order Number",
+        "PO No",
+        "PO Number",
+        "P.O. No.",
+        "P O No",
+        "P O Number",
+        "PO #",
+        "Purchase Order No",
+        "Purchase Order Number",
+        "Purchase Order #",
+        "Customer PO No",
+        "Customer Purchase Order No",
+        "Customer PO Number",
+        "Client PO No",
+        "Cust PO No",
+        "PO Reference No",
+        "PO Ref No",
+        "PO Ref",
+        "Purchase Order Ref",
+        "Purchase Order Reference",
+        "Service PO No",
+        "Service Order PO No",
+        "Transport PO No",
+        "PO ID",
+        "Freight Order PO No",
+        "PO Num",
+        "PO Serial No",
+        "PO No.",
+        "Client Purchase Order No",
+        "Customer Order PO No",
+        "SAP PO No",
+        "SAP Purchase Order No",
+        "SAP PO Number",
+        "Service PO Number",
+        "Freight PO Ref",
+        "P O Ref No",
+        "Purchase Order Reference No",
+        "Freight PO Ref No",
+        "PONO",
+        "PONumber",
+        "P.O.No",
+        "PORefNo"
+      ],
+      "note": ""
+    },
+    "lr_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "LR No",
+        "LR Number",
+        "L.R. No.",
+        "L R No",
+        "LR #",
+        "Lorry Receipt No",
+        "Lorry Receipt Number",
+        "Lorry Receipt #",
+        "CN No",
+        "CN Number",
+        "C.N. No.",
+        "C N No",
+        "Consignment Note No",
+        "Consignment Note Number",
+        "Consignment No",
+        "Consignment Number",
+        "Consignment Note #",
+        "GR No",
+        "GR Number",
+        "G.R. No.",
+        "G R No",
+        "Goods Receipt No",
+        "Goods Receipt Number",
+        "Goods Receipt Note No",
+        "GC No",
+        "GC Number",
+        "G.C. No.",
+        "G C No",
+        "Goods Consignment No",
+        "Goods Consignment Number",
+        "Goods Consignment Note No",
+        "Docket No",
+        "Docket Number",
+        "Docket #",
+        "Transport Docket No",
+        "Lorry Docket No",
+        "LR CN No",
+        "LR/CN No",
+        "CN/LR No",
+        "LR/GR No",
+        "GR/LR No",
+        "GC/LR No",
+        "Transport Receipt No",
+        "Transport Receipt Number",
+        "Bilty No",
+        "Bilti No",
+        "Bilty Number",
+        "Bilti Number",
+        "Lorry Challan No",
+        "Lorry Receipt Serial No",
+        "Consignment Note Serial No",
+        "GR Serial No",
+        "Booking Docket No",
+        "AWB No",
+        "Air Waybill No",
+        "Air Way Bill Number",
+        "AWB Number",
+        "Airway Bill No",
+        "Waybill No",
+        "Way Bill No",
+        "Waybill Number",
+        "Consignment Reference No",
+        "LR Ref No",
+        "LR Reference",
+        "LR Serial No",
+        "Consignment Note Ref No",
+        "Consignment Ref No",
+        "LR/CN Number",
+        "Lorry Receipt Ref No",
+        "LR Receipt No",
+        "G.C. Note No",
+        "GC Note No",
+        "Goods Carrier Note No",
+        "Lorry Receipt Ref",
+        "Bilty No.",
+        "Builty No",
+        "Bilty Serial No",
+        "Builty Number",
+        "CN No.",
+        "GR No.",
+        "LRNO",
+        "LRNUMBER",
+        "CNNO",
+        "GRNO",
+        "GCNO",
+        "DocketNo"
+      ],
+      "note": "Use on freight invoices or independently classified LR documents only. AWB and waybill identifiers are mode-dependent; they must never be treated as an E-way Bill.",
+      "mode_sensitive": [
+        "AWB No",
+        "Air Waybill No",
+        "Air Way Bill Number",
+        "AWB Number",
+        "Airway Bill No",
+        "Waybill No",
+        "Way Bill No",
+        "Waybill Number",
+        "Lorry Challan No",
+        "Goods Receipt Note No",
+        "Goods Receipt No",
+        "Goods Receipt Number"
+      ]
+    },
+    "lr_date": {
+      "type": "date",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "LR Date",
+        "L.R. Date",
+        "LR Dt",
+        "Lorry Receipt Date",
+        "Lorry Receipt Dt",
+        "CN Date",
+        "C.N. Date",
+        "CN Dt",
+        "Consignment Date",
+        "Consignment Note Date",
+        "GR Date",
+        "G.R. Date",
+        "GR Dt",
+        "GC Date",
+        "Goods Consignment Date",
+        "Docket Date",
+        "Docket Dt",
+        "Bilty Date",
+        "Bilti Date",
+        "LR/CN Date",
+        "LR/GR Date",
+        "Transport Receipt Date",
+        "Booking Date",
+        "AWB Date",
+        "Waybill Date",
+        "LR Dt.",
+        "Date of LR",
+        "Date of Consignment Note",
+        "Date of Booking",
+        "CN Dt.",
+        "GR Dt.",
+        "GC Dt.",
+        "Docket Dated",
+        "LRDate",
+        "LRDt",
+        "CNDate",
+        "GRDate",
+        "GCDate",
+        "DocketDate"
+      ],
+      "note": ""
+    },
+    "amount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Taxable Value",
+        "Taxable Amount",
+        "Total Taxable Value",
+        "Total Taxable Amount",
+        "Taxable Freight",
+        "Taxable Freight Amount",
+        "GST Taxable Value",
+        "Taxable Value Before Tax",
+        "Value Before Tax",
+        "Amount Before Tax",
+        "Total Before Tax",
+        "Total Excluding GST",
+        "Total Excl GST",
+        "Total Without GST",
+        "Amount Excluding GST",
+        "Amount Excl GST",
+        "Amount Excluding Tax",
+        "Amount Excl Tax",
+        "Net Amount Before GST",
+        "Net Freight Before GST",
+        "Assessable Value",
+        "Assessable Amount",
+        "GST Assessable Value",
+        "Taxable Supply Value",
+        "Value of Taxable Supply",
+        "Assessable Freight Value",
+        "Pre Tax Amount",
+        "Pre-GST Amount",
+        "Taxable Value INR",
+        "Taxable Value Rs",
+        "Total Taxable",
+        "Taxable Total",
+        "Taxable Freight Value",
+        "Total Taxable Freight",
+        "Total Taxable Freight Amount",
+        "Total Assessable Value",
+        "Total Assessable Amount",
+        "Total Value Before Tax",
+        "Net Taxable Value",
+        "Net Taxable Amount",
+        "Amount Before GST",
+        "Taxable Amt",
+        "Taxable Val",
+        "Taxable Amt INR",
+        "Taxable Amount Rs",
+        "TaxableValue",
+        "TaxableAmount",
+        "TaxableAmt",
+        "TaxableVal"
+      ],
+      "note": "Pre-tax freight amount; never substitute a tax-inclusive total."
+    },
+    "gross_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Grand Total",
+        "Grand Total Amount",
+        "Invoice Total",
+        "Total Invoice Amount",
+        "Gross Invoice Value",
+        "Gross Invoice Amount",
+        "Total Invoice Value",
+        "Invoice Value Including GST",
+        "Invoice Amount Including GST",
+        "Total Including GST",
+        "Total Incl GST",
+        "Total Including Tax",
+        "Total Incl Tax",
+        "Total With GST",
+        "Bill Total",
+        "Gross Bill Amount",
+        "Gross Total",
+        "Invoice Gross Total",
+        "Total After Tax",
+        "Gross Amount",
+        "GST Inclusive Amount",
+        "Amount Including GST",
+        "Grand Total INR",
+        "Grand Total Rs",
+        "Grand Total Payable",
+        "Gross Invoice Total",
+        "Total Invoice",
+        "Invoice Amt Including GST",
+        "Invoice Total With Tax",
+        "Gross Invoice Total Amount",
+        "Total After GST",
+        "Total Including All Taxes",
+        "GrandTotal",
+        "InvoiceTotal",
+        "GrossTotal"
+      ],
+      "note": ""
+    },
+    "net_payable": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Net Payable",
+        "Net Amount Payable",
+        "Net Total Amount",
+        "Net Invoice Amount",
+        "Net Bill Amount",
+        "Net Amount Due",
+        "Amount Payable",
+        "Balance Payable",
+        "Payable Amount",
+        "Amount Due",
+        "Final Payable Amount",
+        "Total Payable",
+        "Net Total",
+        "Total Amount Payable",
+        "Total Payable Amount"
+      ],
+      "note": "May contain rounding, withholding or adjustments; not taxable amount."
+    },
+    "subtotal": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Subtotal",
+        "Sub Total",
+        "Sub-Total",
+        "Total Before Charges",
+        "Total Basic Value"
+      ],
+      "note": "Not automatically taxable freight."
+    },
+    "freight_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Freight",
+        "Freight Amount",
+        "Freight Charges",
+        "Transport Charges",
+        "Transportation Charges",
+        "Freight Charge",
+        "Basic Freight",
+        "Base Freight",
+        "Basic Freight Amount",
+        "Base Freight Amount",
+        "Basic Transportation Charges",
+        "Freight Value",
+        "Line Haul Charges",
+        "Linehaul Charges",
+        "Line Haul Freight",
+        "Net Freight",
+        "Total Freight",
+        "Total Freight Amount",
+        "Total Freight Charges",
+        "Freight Rate Amount",
+        "Truck Freight",
+        "Vehicle Freight",
+        "Freight Cost",
+        "Carriage Charges",
+        "Carriage Freight",
+        "Cartage Charges",
+        "Lorry Hire Charges",
+        "Trip Charges",
+        "Truck Hire Charges",
+        "Transport Amount",
+        "Transport Cost",
+        "Hire Charges",
+        "GTA Charges",
+        "Goods Transport Charges",
+        "Frt Charges",
+        "Freight Amt",
+        "Frt Amount",
+        "Basic Freight Charges",
+        "Freight Charges Amount",
+        "Trip Freight",
+        "Freight Amt Rs",
+        "Freight Charges Rs",
+        "Freight Hire",
+        "Hire Freight",
+        "Transportation Freight"
+      ],
+      "note": "Line/charge components are not automatically taxable totals."
+    },
+    "gst_total": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Total GST",
+        "GST Total",
+        "GST Amount",
+        "Total GST Amount",
+        "Total Tax",
+        "Total Tax Amount",
+        "Tax Amount",
+        "GST Payable",
+        "Total Indirect Tax"
+      ],
+      "note": ""
+    },
+    "cgst_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "CGST Amount",
+        "CGST Amt",
+        "CGST Value",
+        "Total CGST",
+        "Add CGST",
+        "CGST Tax Amount",
+        "CGST Payable"
+      ],
+      "note": ""
+    },
+    "cgst_rate": {
+      "type": "percent",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "CGST Rate",
+        "CGST %",
+        "CGST Percentage",
+        "CGST Tax Rate"
+      ],
+      "note": ""
+    },
+    "sgst_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "SGST Amount",
+        "SGST Amt",
+        "SGST Value",
+        "Total SGST",
+        "Add SGST",
+        "SGST Tax Amount",
+        "SGST Payable"
+      ],
+      "note": ""
+    },
+    "sgst_rate": {
+      "type": "percent",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "SGST Rate",
+        "SGST %",
+        "SGST Percentage",
+        "SGST Tax Rate"
+      ],
+      "note": ""
+    },
+    "igst_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "IGST Amount",
+        "IGST Amt",
+        "IGST Value",
+        "Total IGST",
+        "Add IGST",
+        "IGST Tax Amount",
+        "IGST Payable"
+      ],
+      "note": ""
+    },
+    "igst_rate": {
+      "type": "percent",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "IGST Rate",
+        "IGST %",
+        "IGST Percentage",
+        "IGST Tax Rate"
+      ],
+      "note": ""
+    },
+    "utgst_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "UTGST Amount",
+        "UTGST Amt",
+        "UTGST Value",
+        "Total UTGST",
+        "Add UTGST",
+        "UTGST Tax Amount",
+        "UTGST Payable"
+      ],
+      "note": ""
+    },
+    "utgst_rate": {
+      "type": "percent",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "UTGST Rate",
+        "UTGST %",
+        "UTGST Percentage",
+        "UTGST Tax Rate"
+      ],
+      "note": ""
+    },
+    "cess_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "CESS Amount",
+        "CESS Amt",
+        "CESS Value",
+        "Total CESS",
+        "Add CESS",
+        "CESS Tax Amount",
+        "CESS Payable"
+      ],
+      "note": ""
+    },
+    "cess_rate": {
+      "type": "percent",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "CESS Rate",
+        "CESS %",
+        "CESS Percentage",
+        "CESS Tax Rate"
+      ],
+      "note": ""
+    },
+    "vendor_gstin": {
+      "type": "gstin",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Supplier GSTIN",
+        "Supplier GST No",
+        "Supplier GST Number",
+        "Vendor GSTIN",
+        "Vendor GST No",
+        "Vendor GST Number",
+        "Transporter GSTIN",
+        "Transporter GST No",
+        "Transporter GST Number",
+        "Seller GSTIN",
+        "Seller GST No",
+        "Service Provider GSTIN",
+        "Service Provider GST No",
+        "GSTIN of Supplier",
+        "GSTIN of Transporter",
+        "GSTIN of Vendor",
+        "Supplier GSTIN/UIN",
+        "Supplier GST Registration No",
+        "Company GSTIN",
+        "Supplier GSTIN No",
+        "Vendor GSTIN No",
+        "Transporter GSTIN No",
+        "GSTIN of Service Provider",
+        "Service Provider GST Number"
+      ],
+      "note": ""
+    },
+    "customer_gstin": {
+      "type": "gstin",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Customer GSTIN",
+        "Customer GST No",
+        "Customer GST Number",
+        "Buyer GSTIN",
+        "Buyer GST No",
+        "Recipient GSTIN",
+        "Recipient GST No",
+        "Service Recipient GSTIN",
+        "Bill To GSTIN",
+        "Billed To GSTIN",
+        "Bill To GST No",
+        "GSTIN of Recipient",
+        "GSTIN of Buyer",
+        "GSTIN of Customer",
+        "Recipient GSTIN/UIN",
+        "Buyer GSTIN/UIN",
+        "Party GSTIN",
+        "Party GST No",
+        "Customer GSTIN No",
+        "Buyer GSTIN No",
+        "Recipient GSTIN No",
+        "GSTIN of Service Recipient",
+        "Billed Party GSTIN"
+      ],
+      "note": ""
+    },
+    "unassigned_gstin": {
+      "type": "gstin",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "GSTIN",
+        "GST IN",
+        "GST No",
+        "GST Number",
+        "GST Registration No",
+        "GST Reg No",
+        "GSTN",
+        "GSTIN/UIN",
+        "GST Identification Number",
+        "Goods and Services Tax Identification Number",
+        "GST N0",
+        "GST Identification No",
+        "G.S.T. No.",
+        "GSTIN No",
+        "GSTIN Number",
+        "GSTIN/UIN No",
+        "GST Reg. No."
+      ],
+      "note": "Do not infer supplier/customer role from GSTIN order alone."
+    },
+    "customer_invoice_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Customer Invoice No",
+        "Customer Invoice Number",
+        "Cust Inv No",
+        "Customer Inv No",
+        "Material Invoice No",
+        "Goods Invoice No",
+        "Sales Invoice No",
+        "Consignor Invoice No",
+        "Shipper Invoice No",
+        "Original Invoice No",
+        "Product Invoice No",
+        "Customer Bill No",
+        "Ref Invoice No",
+        "Reference Invoice No",
+        "Invoice Reference",
+        "Supplier Goods Invoice No"
+      ],
+      "note": ""
+    },
+    "eway_bill_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "E-Way Bill No",
+        "E Way Bill No",
+        "Eway Bill No",
+        "EWB No",
+        "EWB Number",
+        "E-Way Bill Number",
+        "Electronic Way Bill No",
+        "Ewaybill No",
+        "E-Way Bill #",
+        "E Way Bill Number",
+        "E Way Bill #",
+        "E-Waybill Number",
+        "Ewaybill Number",
+        "E-Way Bill Serial No",
+        "E.W.B. No.",
+        "EWB Ref No"
+      ],
+      "note": ""
+    },
+    "irn": {
+      "type": "identifier",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "IRN",
+        "IRN No",
+        "IRN Number",
+        "Invoice Registration Number",
+        "Invoice Registration No",
+        "E-Invoice IRN"
+      ],
+      "note": ""
+    },
+    "ack_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Ack No",
+        "Ack Number",
+        "Acknowledgement Number",
+        "Acknowledgment Number",
+        "IRP Ack No",
+        "IRN Ack No",
+        "E-Invoice Ack No"
+      ],
+      "note": ""
+    },
+    "ack_date": {
+      "type": "date",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Ack Date",
+        "Acknowledgement Date",
+        "Acknowledgment Date",
+        "IRP Ack Date",
+        "IRN Ack Date",
+        "E-Invoice Ack Date"
+      ],
+      "note": ""
+    },
+    "po_date": {
+      "type": "date",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "PO Date",
+        "P.O. Date",
+        "Purchase Order Date",
+        "Freight PO Date",
+        "Customer PO Date",
+        "PO Dt"
+      ],
+      "note": ""
+    },
+    "dispatch_date": {
+      "type": "date",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Dispatch Date",
+        "Despatch Date",
+        "Date of Dispatch",
+        "Date of Despatch",
+        "Loading Date",
+        "Pickup Date",
+        "Pick Up Date",
+        "Shipment Date",
+        "Shipping Date"
+      ],
+      "note": ""
+    },
+    "delivery_date": {
+      "type": "date",
+      "scopes": [
+        "invoice",
+        "lr",
+        "receiving"
+      ],
+      "aliases": [
+        "Delivery Date",
+        "Date of Delivery",
+        "Delivered On",
+        "Unloading Date",
+        "Actual Delivery Date",
+        "POD Date",
+        "Proof of Delivery Date"
+      ],
+      "note": ""
+    },
+    "receiving_date": {
+      "type": "date",
+      "scopes": [
+        "lr",
+        "receiving"
+      ],
+      "aliases": [
+        "Receiving Date",
+        "Received Date",
+        "Receipt Date",
+        "Date of Receipt",
+        "Date Received",
+        "Received On",
+        "Goods Received On",
+        "GRN Date",
+        "Inward Date",
+        "Date of Inward",
+        "Acknowledged Date",
+        "Acknowledgement Date of Delivery"
+      ],
+      "note": ""
+    },
+    "vehicle_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Vehicle No",
+        "Vehicle Number",
+        "Truck No",
+        "Truck Number",
+        "Lorry No",
+        "Lorry Number",
+        "Truck Reg No",
+        "Vehicle Reg No",
+        "Vehicle Registration No",
+        "Registration Number",
+        "Motor Vehicle No",
+        "Trailer No",
+        "Tanker No",
+        "Container Truck No",
+        "Vehicle ID",
+        "Truck Regn No"
+      ],
+      "note": ""
+    },
+    "shipment_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Shipment No",
+        "Shipment Number",
+        "Shipment ID",
+        "Shipment Ref No",
+        "Shipment Reference",
+        "Dispatch No",
+        "Despatch No",
+        "Load No",
+        "Load ID",
+        "Trip No",
+        "Trip ID",
+        "Trip Sheet No",
+        "Booking No",
+        "Booking ID",
+        "Indent No",
+        "Indent Number",
+        "Indent ID",
+        "Transport Order No",
+        "Freight Order No",
+        "Delivery Order No",
+        "DO No",
+        "Delivery No"
+      ],
+      "note": ""
+    },
+    "challan_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Delivery Challan No",
+        "Delivery Challan Number",
+        "DC No",
+        "D.C. No.",
+        "Challan No",
+        "Challan Number",
+        "Dispatch Challan No",
+        "Despatch Challan No",
+        "Material Challan No"
+      ],
+      "note": ""
+    },
+    "grn_number": {
+      "type": "identifier",
+      "scopes": [
+        "invoice",
+        "lr",
+        "receiving"
+      ],
+      "aliases": [
+        "GRN No",
+        "GRN Number",
+        "Goods Receipt Note Number",
+        "Goods Received Note No",
+        "Material Receipt No",
+        "MRN No",
+        "Inward No",
+        "Inward Number",
+        "Inward Reference No",
+        "Receipt Reference No"
+      ],
+      "note": ""
+    },
+    "outward_number": {
+      "type": "identifier",
+      "scopes": [
+        "lr",
+        "receiving"
+      ],
+      "aliases": [
+        "Outward No",
+        "Outward Number",
+        "Outward Reference No",
+        "Outward Slip No",
+        "Out No",
+        "Gate Pass No",
+        "Gate Pass Number",
+        "Gate Entry No"
+      ],
+      "note": ""
+    },
+    "sac_code": {
+      "type": "code",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "SAC",
+        "SAC Code",
+        "Service Accounting Code",
+        "Service Code",
+        "HSN/SAC",
+        "HSN SAC Code",
+        "HSN Code",
+        "HSN",
+        "HSN/SAC Code"
+      ],
+      "note": ""
+    },
+    "pan_number": {
+      "type": "code",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "PAN No",
+        "PAN Number",
+        "PAN",
+        "Company PAN",
+        "Permanent Account Number",
+        "Supplier PAN",
+        "Vendor PAN"
+      ],
+      "note": ""
+    },
+    "rcm": {
+      "type": "boolean",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Reverse Charge",
+        "Reverse Charge Applicable",
+        "Tax Payable under Reverse Charge",
+        "GST Payable Under RCM",
+        "GST Payable Under Reverse Charge",
+        "Whether GST is Payable Under RCM",
+        "Whether Tax is Payable on Reverse Charge",
+        "RCM Applicable",
+        "RCM",
+        "Reverse Charge Mechanism",
+        "Tax under RCM"
+      ],
+      "note": "Only explicit yes/no value; label presence does not mean RCM."
+    },
+    "currency": {
+      "type": "code",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Currency",
+        "Currency Code",
+        "Invoice Currency",
+        "Billing Currency"
+      ],
+      "note": ""
+    },
+    "rounding_amount": {
+      "type": "signed_money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Round Off",
+        "Roundoff",
+        "Rounding",
+        "Rounding Amount",
+        "Round Off Amount",
+        "Rounding Adjustment",
+        "Round-off Value",
+        "Round Off Value"
+      ],
+      "note": ""
+    },
+    "discount": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "Discount",
+        "Discount Amount",
+        "Trade Discount",
+        "Freight Discount",
+        "Total Discount",
+        "Cash Discount"
+      ],
+      "note": ""
+    },
+    "tds": {
+      "type": "money",
+      "scopes": [
+        "invoice"
+      ],
+      "aliases": [
+        "TDS",
+        "TDS Amount",
+        "Tax Deducted at Source",
+        "Withholding Tax",
+        "TDS Deduction"
+      ],
+      "note": ""
+    },
+    "loading_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Loading",
+        "Loading Charges",
+        "Loading Charge",
+        "Loading Amount",
+        "Load Charges",
+        "Loading Cost",
+        "Hamali Loading"
+      ],
+      "note": ""
+    },
+    "unloading_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Unloading",
+        "Unloading Charges",
+        "Unloading Charge",
+        "Unloading Amount",
+        "Unload Charges",
+        "Hamali Unloading",
+        "Delivery Unloading"
+      ],
+      "note": ""
+    },
+    "detention_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Detention",
+        "Detention Charges",
+        "Detention Amount",
+        "Vehicle Detention",
+        "Truck Detention Charges",
+        "Waiting Charges",
+        "Halting Charges",
+        "Halt Charges"
+      ],
+      "note": ""
+    },
+    "fuel_surcharge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Fuel Surcharge",
+        "Fuel Sur Charge",
+        "Diesel Surcharge",
+        "FSC",
+        "Fuel Adjustment",
+        "Fuel Charges"
+      ],
+      "note": ""
+    },
+    "pickup_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Pickup Charges",
+        "Pick Up Charges",
+        "Collection Charges",
+        "Pickup Amount",
+        "Door Pickup Charges"
+      ],
+      "note": ""
+    },
+    "delivery_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Delivery Charges",
+        "Delivery Amount",
+        "Door Delivery Charges",
+        "Last Mile Charges",
+        "Door Delivery"
+      ],
+      "note": ""
+    },
+    "docket_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Docket Charges",
+        "Docket Fee",
+        "Documentation Charges",
+        "LR Charges",
+        "LR Fee",
+        "CN Charges",
+        "Consignment Note Charges",
+        "Booking Charges"
+      ],
+      "note": ""
+    },
+    "oda_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "ODA",
+        "ODA Charges",
+        "Out of Delivery Area Charges",
+        "Out of Delivery Area",
+        "Remote Area Charges"
+      ],
+      "note": ""
+    },
+    "fov_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "FOV",
+        "FOV Charges",
+        "Freight on Value",
+        "Freight on Value Charges",
+        "Risk Charges",
+        "Transit Risk Charge"
+      ],
+      "note": ""
+    },
+    "toll_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Toll",
+        "Toll Charges",
+        "Toll Amount",
+        "Fastag Charges",
+        "Toll Tax"
+      ],
+      "note": ""
+    },
+    "insurance_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Insurance",
+        "Insurance Charges",
+        "Transit Insurance",
+        "Insurance Amount"
+      ],
+      "note": ""
+    },
+    "handling_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Handling",
+        "Handling Charges",
+        "Material Handling Charges",
+        "Warehouse Handling Charges",
+        "Hamali Charges",
+        "Labour Charges",
+        "Labour Cost"
+      ],
+      "note": ""
+    },
+    "other_charges": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Other Charges",
+        "Misc Charges",
+        "Miscellaneous Charges",
+        "Additional Charges",
+        "Sundry Charges",
+        "Other Amount",
+        "Other Expenses"
+      ],
+      "note": ""
+    },
+    "advance_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Advance",
+        "Advance Amount",
+        "Advance Paid",
+        "Advance Received",
+        "Advance Freight"
+      ],
+      "note": ""
+    },
+    "balance_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Balance Freight",
+        "Balance Amount",
+        "Balance Due",
+        "Outstanding Amount"
+      ],
+      "note": ""
+    },
+    "declared_value": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Declared Value",
+        "Value of Goods",
+        "Material Value",
+        "Consignment Value",
+        "Goods Value",
+        "Invoice Value of Goods"
+      ],
+      "note": ""
+    },
+    "cod_amount": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "COD Amount",
+        "Cash on Delivery Amount",
+        "Collect on Delivery Amount"
+      ],
+      "note": ""
+    },
+    "demurrage_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Demurrage",
+        "Demurrage Charges",
+        "Demurrage Amount"
+      ],
+      "note": ""
+    },
+    "packing_charge": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Packing Charges",
+        "Packaging Charges",
+        "Packing Amount"
+      ],
+      "note": ""
+    },
+    "rate": {
+      "type": "money",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Rate",
+        "Freight Rate",
+        "Rate Per KG",
+        "Rate Per Km",
+        "Rate Per Ton",
+        "Rate Per MT",
+        "Rate Per Case",
+        "Rate Per Trip",
+        "Unit Rate",
+        "Transport Rate"
+      ],
+      "note": ""
+    },
+    "quantity": {
+      "type": "quantity",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Quantity",
+        "Qty",
+        "Total Qty",
+        "No of Units",
+        "Units",
+        "PCS",
+        "Pieces",
+        "Total Pieces",
+        "Quantity Delivered",
+        "No of Items"
+      ],
+      "note": ""
+    },
+    "packages": {
+      "type": "quantity",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Packages",
+        "No of Packages",
+        "No. of Pkgs",
+        "Pkg",
+        "Pkgs",
+        "No of Boxes",
+        "Boxes",
+        "Cartons",
+        "No of Cartons",
+        "Cases",
+        "No of Cases",
+        "Bags",
+        "No of Bags",
+        "Drums",
+        "Pallets",
+        "No of Pallets",
+        "No of Pkgs",
+        "Total Packages"
+      ],
+      "note": ""
+    },
+    "chargeable_weight": {
+      "type": "quantity",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Chargeable Weight",
+        "Charged Weight",
+        "Charged Wt",
+        "Chargeable Wt",
+        "Billing Weight",
+        "Billable Weight",
+        "CH Wt",
+        "Charge Wt",
+        "Freight Weight",
+        "Rated Weight"
+      ],
+      "note": ""
+    },
+    "gross_weight": {
+      "type": "quantity",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Gross Weight",
+        "Gross Wt",
+        "Actual Gross Weight",
+        "Actual Weight",
+        "Actual Wt",
+        "G Wt",
+        "G.Wt.",
+        "Total Gross Weight"
+      ],
+      "note": ""
+    },
+    "net_weight": {
+      "type": "quantity",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Net Weight",
+        "Net Wt",
+        "N Wt",
+        "Total Net Weight"
+      ],
+      "note": ""
+    },
+    "volumetric_weight": {
+      "type": "quantity",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Volumetric Weight",
+        "Volume Weight",
+        "Dimensional Weight",
+        "Vol Wt",
+        "DIM Weight",
+        "CFT Weight"
+      ],
+      "note": ""
+    },
+    "distance": {
+      "type": "quantity",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Distance",
+        "Distance KM",
+        "Distance KMs",
+        "KM",
+        "Kms",
+        "Kilometres",
+        "Kilometers",
+        "Trip Distance"
+      ],
+      "note": ""
+    },
+    "vendor_name": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Supplier Name",
+        "Vendor Name",
+        "Transporter Name",
+        "Service Provider",
+        "Service Provider Name",
+        "Seller Name",
+        "Carrier Name",
+        "Transport Company"
+      ],
+      "note": ""
+    },
+    "customer_name": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Customer Name",
+        "Buyer Name",
+        "Recipient Name",
+        "Bill To Name",
+        "Billed To",
+        "Party Name",
+        "Service Recipient Name"
+      ],
+      "note": ""
+    },
+    "consignor": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Consignor",
+        "Consigner",
+        "Consignor Name",
+        "Consigner Name",
+        "Shipper",
+        "Shipper Name",
+        "Sender Name",
+        "Consigned By"
+      ],
+      "note": ""
+    },
+    "consignee": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Consignee",
+        "Consignee Name",
+        "Receiver Name",
+        "Ship To",
+        "Ship To Name",
+        "Consigned To"
+      ],
+      "note": ""
+    },
+    "origin": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Origin",
+        "Source",
+        "From Station",
+        "Loading Point",
+        "Dispatch From",
+        "Pickup Location",
+        "Pick Up Point",
+        "Origin Location",
+        "Origin City"
+      ],
+      "note": ""
+    },
+    "destination": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Destination",
+        "To Station",
+        "Delivery Point",
+        "Unloading Point",
+        "Delivery Location",
+        "Destination Location",
+        "Destination City"
+      ],
+      "note": ""
+    },
+    "place_of_supply": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Place of Supply",
+        "POS",
+        "State of Supply",
+        "Supply State"
+      ],
+      "note": ""
+    },
+    "state_code": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "State Code",
+        "GST State Code",
+        "Place of Supply Code"
+      ],
+      "note": ""
+    },
+    "mode": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Mode",
+        "Transport Mode",
+        "Mode of Transport",
+        "Shipment Mode",
+        "Service Mode",
+        "Mode of Shipment"
+      ],
+      "note": ""
+    },
+    "freight_payment_type": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Freight Terms",
+        "Payment Terms",
+        "Freight Payable",
+        "Paid To Pay",
+        "Freight Payment Mode",
+        "Freight Payment Type",
+        "Freight Status"
+      ],
+      "note": ""
+    },
+    "delivery_remarks": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr",
+        "receiving"
+      ],
+      "aliases": [
+        "Delivery Remarks",
+        "POD Remarks",
+        "Receiving Remarks",
+        "Receiver Remarks",
+        "Shortage Remarks",
+        "Damage Remarks",
+        "Remarks on Delivery",
+        "Condition on Receipt"
+      ],
+      "note": ""
+    },
+    "driver_name": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Driver Name",
+        "Name of Driver",
+        "Truck Driver Name"
+      ],
+      "note": ""
+    },
+    "driver_phone": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Driver Mobile",
+        "Driver Mobile No",
+        "Driver Phone",
+        "Driver Contact No",
+        "Driver Contact Number",
+        "Driver Mobile Number"
+      ],
+      "note": ""
+    },
+    "part_number": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Part No",
+        "Part Number",
+        "Item Code",
+        "Material Code",
+        "SKU",
+        "Product Code",
+        "Article No"
+      ],
+      "note": ""
+    },
+    "description": {
+      "type": "text",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Description",
+        "Description of Goods",
+        "Goods Description",
+        "Item Description",
+        "Material Description",
+        "Nature of Goods",
+        "Description of Services",
+        "Service Description",
+        "Said to Contain"
+      ],
+      "note": ""
+    },
+    "consignee_gstin": {
+      "type": "gstin",
+      "scopes": [
+        "invoice",
+        "lr"
+      ],
+      "aliases": [
+        "Consignee GSTIN",
+        "Consignee GST No",
+        "GSTIN of Consignee",
+        "Ship To GSTIN",
+        "Ship To GST No",
+        "Delivery Site GSTIN"
+      ],
+      "note": "Ship-to registration may differ from billed recipient."
+    }
+  },
+  "contextual_aliases": {
+    "invoice_number": [
+      "Invoice",
+      "Bill",
+      "Doc No",
+      "Document No",
+      "No"
+    ],
+    "invoice_date": [
+      "Date",
+      "Dt",
+      "Dated"
+    ],
+    "po_number": [
+      "PO",
+      "P.O.",
+      "Purchase Order",
+      "Inv/PO /Shipment No",
+      "Order No",
+      "Order Reference",
+      "Customer Order No"
+    ],
+    "lr_number": [
+      "LR",
+      "L.R.",
+      "CN",
+      "C.N.",
+      "GR",
+      "G.R.",
+      "GC",
+      "Docket",
+      "Bilty",
+      "Bilti",
+      "Serial No",
+      "S.No",
+      "Srl No",
+      "No",
+      "N.No",
+      "CN Serial No"
+    ],
+    "amount": [
+      "Amount",
+      "Net Amount",
+      "Total",
+      "Net Freight",
+      "Freight",
+      "Sub Total",
+      "Invoice Amount"
+    ],
+    "gross_amount": [
+      "Total",
+      "Total Amount",
+      "G.Total"
+    ],
+    "lr_date": [
+      "Date",
+      "Dt",
+      "Dated"
+    ]
+  },
+  "document_titles": {
+    "invoice": [
+      "Tax Invoice",
+      "Freight Invoice",
+      "Freight Bill",
+      "Transport Invoice",
+      "Service Invoice",
+      "GST Invoice",
+      "Invoice cum Bill",
+      "Invoice Cum Challan",
+      "Bill of Supply",
+      "Debit Note",
+      "Credit Note",
+      "E-Invoice"
+    ],
+    "lr": [
+      "Lorry Receipt",
+      "Consignment Note",
+      "Goods Receipt",
+      "Goods Consignment Note",
+      "Goods Consignment",
+      "Transport Receipt",
+      "Lorry Docket",
+      "Bilty",
+      "Bilti",
+      "Air Waybill",
+      "Air Way Bill",
+      "Goods Carrier Note",
+      "Consignment Docket"
+    ],
+    "receiving": [
+      "Proof of Delivery",
+      "Delivery Acknowledgement",
+      "Delivery Acknowledgment",
+      "Goods Received",
+      "Received By",
+      "Receiving Date",
+      "Delivery Receipt",
+      "Goods Received Note",
+      "Goods Receipt Note",
+      "POD",
+      "Gate Entry",
+      "Inward Register"
+    ],
+    "confirmation_email": [
+      "From",
+      "To",
+      "Sent",
+      "Subject",
+      "Cc",
+      "Date",
+      "Forwarded message",
+      "Original Message",
+      "Reply All"
+    ],
+    "lr_reverse": [
+      "Terms and Conditions",
+      "Terms & Conditions",
+      "Conditions of Carriage",
+      "Terms of Carriage",
+      "Carrier's Liability",
+      "Transport Conditions"
+    ]
+  },
+  "table_markers": [
+    "Sr No",
+    "S No",
+    "Sl No",
+    "Serial No",
+    "Sr",
+    "S No.",
+    "Sl.",
+    "Sl No.",
+    "S.No.",
+    "Particulars",
+    "Item",
+    "Rate",
+    "Qty",
+    "Amount",
+    "Date",
+    "Truck",
+    "Vehicle",
+    "From",
+    "To",
+    "Total",
+    "G Total",
+    "G.Total",
+    "CGST",
+    "SGST",
+    "IGST",
+    "UTGST",
+    "GST",
+    "Tax",
+    "Other",
+    "Others"
+  ],
+  "delivery_exception_terms": [
+    "shortage",
+    "short received",
+    "short delivery",
+    "short",
+    "excess",
+    "damaged",
+    "damage",
+    "broken",
+    "leakage",
+    "wet",
+    "torn",
+    "rejected",
+    "missing",
+    "not received",
+    "part delivery",
+    "partial delivery",
+    "carton short",
+    "box short",
+    "case short",
+    "pilferage",
+    "seal broken",
+    "open condition",
+    "quantity mismatch",
+    "received less",
+    "received excess",
+    "material shortage",
+    "goods damaged"
+  ],
+  "policy": "Exact label matches (case and label punctuation normalized); ambiguous aliases are reference-only unless a bounded context rule explicitly enables them. No vendor-specific configuration. Values are never corrected against expected database values.",
+  "table_only_aliases": {
+    "freight_charge": [
+      "Frt",
+      "Frt Amt",
+      "Freight Amt",
+      "Fright",
+      "Fright Amt",
+      "Fright Rate",
+      "Freight Rate Amount",
+      "Frt Rate Amt"
+    ],
+    "customer_invoice_number": [
+      "Inv No",
+      "Invoice No",
+      "Invoice Number"
+    ],
+    "lr_date": [
+      "Date",
+      "Dt"
+    ],
+    "table_boundary": [
+      "Veh",
+      "Vehicle Type",
+      "Truck Type",
+      "Halting",
+      "Halting Amt",
+      "Halt",
+      "Halt Amt",
+      "Mlt/pn",
+      "Load",
+      "Load Amt",
+      "Unload",
+      "Unload Amt",
+      "Amount",
+      "Total",
+      "Tax",
+      "GST",
+      "Rate",
+      "Other",
+      "Others",
+      "CGST",
+      "SGST",
+      "IGST",
+      "UTGST",
+      "Cess",
+      "Date",
+      "No",
+      "C.S",
+      "Type"
+    ]
+  },
+  "lr_reverse_clause_aliases": [
+    "shall not be liable",
+    "shall not be responsible",
+    "no claim shall be entertained",
+    "the company shall not",
+    "responsible for proper packing",
+    "company does not take any responsibility",
+    "liable for demurrage",
+    "shall recover the freight",
+    "conditions of carriage"
+  ],
+  "routing_cues": {
+    "explicit_invoice_identifiers": [
+      "Service Invoice No",
+      "Service Invoice Number",
+      "Tax Invoice No",
+      "Tax Invoice Number",
+      "Transport Invoice No",
+      "Transport Invoice Number",
+      "Freight Invoice No",
+      "Freight Invoice Number",
+      "GST Invoice No",
+      "E-Invoice No"
+    ],
+    "invoice_tax_context": [
+      "SAC",
+      "HSN",
+      "HSN/SAC",
+      "SAC Code",
+      "Taxable Value",
+      "Taxable Amount",
+      "CGST",
+      "SGST",
+      "IGST",
+      "GST Amount"
+    ],
+    "email_context": [
+      "forwarded message",
+      "original message",
+      "reply all",
+      "sent from outlook"
+    ],
+    "lr_form_groups": {
+      "party": [
+        "Consignor",
+        "Consignee",
+        "Sender",
+        "Receiver"
+      ],
+      "vehicle": [
+        "Driver",
+        "Vehicle No",
+        "Truck No",
+        "Vehicle Number",
+        "Lorry No"
+      ],
+      "delivery": [
+        "POD",
+        "Delivery",
+        "Receiving",
+        "Delivery Acknowledgement"
+      ],
+      "cargo": [
+        "Description",
+        "Packages",
+        "Pkgs",
+        "Weight",
+        "Gross Weight",
+        "Charged Weight"
+      ]
+    }
+  },
+  "freight_detail_table_aliases": {
+    "amount": [
+      "Amount",
+      "Freight Amount",
+      "Freight Amt",
+      "Taxable Value",
+      "Taxable Amount",
+      "Net Freight",
+      "Freight Charges",
+      "Total Freight"
+    ],
+    "customer_invoice_number": [
+      "Invoice No",
+      "Invoice Number",
+      "Invoice #",
+      "Inv No",
+      "Inv Number",
+      "Customer Invoice No",
+      "Goods Invoice No",
+      "Material Invoice No",
+      "Product Invoice No",
+      "Reference Invoice No",
+      "Sales Invoice No",
+      "Supplier Invoice No"
+    ],
+    "vendor_code": [
+      "Vendor Code",
+      "Transporter Code",
+      "Carrier Code"
+    ],
+    "origin": [
+      "Source Name",
+      "From Location",
+      "Source Location",
+      "Origin Name",
+      "Consignor Location"
+    ],
+    "destination": [
+      "Destination Name",
+      "To Location",
+      "Consignee Location",
+      "Destination Location"
+    ],
+    "shipment_number": [
+      "Indent No",
+      "Indent ID",
+      "Pando Indent No",
+      "Pando Indent ID",
+      "Shipment No",
+      "Shipment ID",
+      "Trip No",
+      "Trip ID"
+    ],
+    "truck_type": [
+      "Truck Type",
+      "Charged Truck Type",
+      "Vehicle Type",
+      "Lorry Type",
+      "Vehicle Category"
+    ],
+    "freight_type": [
+      "Freight Type",
+      "Freight Category",
+      "Rate Type"
+    ],
+    "customer_gstin": [
+      "Bill To GST No",
+      "Bill To GSTIN",
+      "Billed To GSTIN",
+      "Bill To GST Number",
+      "Customer GSTIN",
+      "Recipient GSTIN"
+    ]
+  },
+  "rcm_charge_table_aliases": {
+    "positive_rcm": [
+      "GST Payable Under RCM",
+      "GST Payable Under Reverse Charge",
+      "Reverse Charge Applicable in GST Yes",
+      "Reverse Charge Applicable Yes",
+      "Reverse Charge Yes",
+      "RCM Applicable Yes",
+      "GST Reverse Charge Yes",
+      "Tax Payable on Reverse Charge Yes",
+      "GST Will Be Paid By Consignor/Consignee",
+      "GST Payable By Consignor/Consignee",
+      "GST Payable By Service Recipient Under Reverse Charge",
+      "GST To Be Paid By Recipient Under Reverse Charge"
+    ],
+    "negative_rcm": [
+      "GST Payable Under FCM",
+      "GST Payable Under Forward Charge",
+      "Reverse Charge Applicable in GST No",
+      "Reverse Charge Applicable No",
+      "Reverse Charge No",
+      "RCM Applicable No",
+      "RCM No",
+      "GST Reverse Charge No",
+      "Tax Payable on Reverse Charge No"
+    ],
+    "base_freight": [
+      "Freight",
+      "Freight Amount",
+      "Freight Charge",
+      "Freight Charges",
+      "Basic Freight",
+      "Base Freight",
+      "Transportation Charge",
+      "Transportation Charges",
+      "Rate of Fixed",
+      "Rate of Fiexed",
+      "Fixed Rate",
+      "Fixed Freight"
+    ],
+    "charges": [
+      "Loading Charge",
+      "Loading Charges",
+      "Unloading Charge",
+      "Unloading Charges",
+      "Loading Point Detention",
+      "Unloading Point Detention",
+      "Detention",
+      "Detention Charge",
+      "Detention Charges",
+      "Detation",
+      "Extra Charge",
+      "Extra Charges",
+      "Extra Weight Charge",
+      "Extra Weight Charges",
+      "Green Tax",
+      "Delhi Green Tax",
+      "Toll Charge",
+      "Toll Charges",
+      "Handling Charge",
+      "Handling Charges",
+      "Fuel Surcharge",
+      "Other Charge",
+      "Other Charges",
+      "Docket Charge",
+      "Pickup Charge",
+      "Delivery Charge",
+      "Insurance Charge",
+      "ODA Charge",
+      "FOV Charge"
+    ],
+    "row_total": [
+      "Amount",
+      "Freight Total",
+      "Sub Total",
+      "Subtotal",
+      "SubTot",
+      "Total Freight Amount",
+      "Total Freight",
+      "Taxable Value",
+      "Taxable Amount"
+    ],
+    "summary_total": [
+      "Total",
+      "Grand Total",
+      "Net Payable Amount",
+      "Net Payble Amount",
+      "Net Amount Payable",
+      "Amount Payable",
+      "Net Amount",
+      "Total Amount",
+      "Total Freight",
+      "Total Freight Amount"
+    ],
+    "lr_date": [
+      "LR Date",
+      "LRDate",
+      "LR/CN Date",
+      "Loading Date",
+      "CN Date",
+      "GR Date",
+      "Consignment Note Date",
+      "Docket Date"
+    ]
+  },
+  "rcm_single_row_aliases": {
+    "freight_type": [
+      "Freight Type",
+      "Freight Type RC Adhoc",
+      "Freight Type RC/Adhoc",
+      "Rate Type"
+    ],
+    "origin": [
+      "Source",
+      "Source Name",
+      "Origin",
+      "Origin Name",
+      "From",
+      "From Station"
+    ],
+    "destination": [
+      "Destination",
+      "Destination Name",
+      "To",
+      "To Station"
+    ],
+    "rate_contract": [
+      "RC",
+      "Rate Contract",
+      "Contract"
+    ],
+    "adhoc": [
+      "ADHOC",
+      "AD HOC",
+      "Spot",
+      "Spot Rate"
+    ]
+  },
+  "lr_reverse_legal_groups": [
+    [
+      "where a bank has agreed to accept",
+      "bank has agreed to accept"
+    ],
+    [
+      "consignor shall be primarily liable",
+      "consignor is primarily liable"
+    ],
+    [
+      "right of recourse against the transport operator",
+      "recourse against the transport operator"
+    ],
+    [
+      "right to dispose of",
+      "right to sell the goods"
+    ],
+    [
+      "transport operator shall have the right to entrust",
+      "right to entrust"
+    ],
+    [
+      "consignor is responsible for all consequence",
+      "consignor is responsible for all consequences"
+    ],
+    [
+      "hold themselves liable",
+      "hold himself liable"
+    ],
+    [
+      "transport operator shall at all times observe its obligation",
+      "at all times observe its obligation"
+    ],
+    [
+      "any circumstance surrounding the issue of the lorry receipt",
+      "circumstances surrounding the issue of the lorry receipt"
+    ],
+    [
+      "shall not be liable",
+      "shall not be responsible"
+    ],
+    [
+      "no claim shall be entertained",
+      "claims shall not be entertained"
+    ],
+    [
+      "conditions of carriage",
+      "terms and conditions of carriage"
+    ]
+  ]
+}

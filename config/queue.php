@@ -41,6 +41,13 @@ return [
             'retry_after' => 90,
             'after_commit' => false,
         ],
+		'freight_ocr' => [
+			'driver' => 'database',
+			'table' => 'jobs',
+			'queue' => 'freight-ocr',
+			'retry_after' => 720,
+			'after_commit' => true,
+		],
 
         'beanstalkd' => [
             'driver' => 'beanstalkd',

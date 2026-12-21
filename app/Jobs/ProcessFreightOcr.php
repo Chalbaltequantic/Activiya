@@ -6,6 +6,7 @@ use App\Models\Billdata;
 use App\Models\FreightOcrBatch;
 use App\Models\FreightOcrResult;
 use App\Services\FreightOcrValidator;
+use App\Services\FreightAgenticService;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -13,7 +14,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class ProcessFreightOcr implements ShouldQueue
@@ -24,10 +24,12 @@ class ProcessFreightOcr implements ShouldQueue
     public $tries = 3;
 
     // Maximum time allowed for one attempt (seconds).
-    public $timeout = 180;
+    public $timeout = 600;
 
-    // Wait 15 seconds before retrying a failed attempt.
-    public $backoff = 15;
+    public $failOnTimeout = true;
+
+    // Wait 60 seconds before retrying a failed attempt.
+    public $backoff = 60;
 
     // Store the OCR result ID.
     public $resultId;
@@ -40,13 +42,14 @@ class ProcessFreightOcr implements ShouldQueue
         $this->resultId = $resultId;
 
         // Use a separate queue for freight OCR jobs.
+        $this->onConnection('freight_ocr');
         $this->onQueue('freight-ocr');
     }
 
     /**
      * Process and validate the uploaded freight invoice.
      */
-    public function handle(FreightOcrValidator $validator): void
+    public function handle(FreightOcrValidator $validator, FreightAgenticService $agentic): void
     {
         // Step 1: Find the OCR result.
         $result = FreightOcrResult::findOrFail($this->resultId);
@@ -55,7 +58,8 @@ class ProcessFreightOcr implements ShouldQueue
         if (
             $result->status == 'valid' ||
             $result->status == 'invalid' ||
-            $result->status == 'review_required'
+            $result->status == 'review_required' ||
+            $result->status == 'failed'
         ) {
             return;
         }
@@ -79,7 +83,7 @@ class ProcessFreightOcr implements ShouldQueue
         }
 
         // Step 4: Find the uploaded invoice file.
-        $invoicePath = $this->resolveFile($bill->freight_invoice_file);
+        $invoicePath = $agentic->invoicePath($bill->freight_invoice_file);
 
         if (!$invoicePath) {
 
@@ -90,66 +94,38 @@ class ProcessFreightOcr implements ShouldQueue
             return;
         }
 
-        // Step 5: Get OCR API configuration.
-        $apiUrl = config('services.freight_ocr.url');
-        $apiKey = config('services.freight_ocr.api_key');
-
-        if (empty($apiUrl) || empty($apiKey)) {
-            throw new \RuntimeException(
-                'Freight OCR service is not configured.'
-            );
+        // Step 5: Validate the file and required database values.
+        if (strtolower(pathinfo($invoicePath, PATHINFO_EXTENSION)) !== 'pdf' ||
+            filesize($invoicePath) > 20 * 1024 * 1024) {
+            $this->saveResult($result->id, 'invalid', ['Invoice must be a PDF document of up to 20 MB.']);
+            return;
         }
-
-        // Prepare OCR API endpoint.
-        $apiUrl = rtrim($apiUrl, '/') . '/api/freight/extract';
-
-        // Step 6: Open the invoice document.
-        $invoiceFile = fopen($invoicePath, 'rb');
-
-        if ($invoiceFile === false) {
-            throw new \RuntimeException(
-                'Unable to open the uploaded invoice file.'
-            );
+        foreach (['invoice_number', 'po_number', 'lr_number', 'freight_amount'] as $field) {
+            if ($agentic->expected($bill)[$field] === '') {
+                $this->saveResult($result->id, 'invalid', ['Required database invoice field missing: ' . ($field === 'freight_amount' ? 'a_amount (taxable freight amount)' : $field) . '.']);
+                return;
+            }
         }
-
-        // Step 7: Send the invoice document to OCR API.
-        try {
-
-            $response = Http::withHeaders([
-                'X-API-Key' => $apiKey
-            ])
-            ->timeout(150)
-            ->connectTimeout(10)
-            ->attach(
-                'invoice',
-                $invoiceFile,
-                basename($invoicePath)
-            )
-            ->post($apiUrl);
-
-        } finally {
-
-            // Always close the file after sending the request.
-            fclose($invoiceFile);
+        $fileHash = hash_file('sha256', $invoicePath);
+        if (!$fileHash) {
+            $this->saveResult($result->id, 'invalid', ['Unable to read the uploaded invoice file.']);
+            return;
         }
+        $fingerprint = $agentic->fingerprint($bill, $fileHash);
 
-        // Step 8: Check OCR API response.
-        if (!$response->successful()) {
-
-            throw new \RuntimeException(
-                'OCR API request failed. HTTP status: ' .
-                $response->status()
-            );
+        // Step 7: Send the document once to the local V3.0.2 assessment API.
+        $extractedData = $agentic->request($bill, $invoicePath);
+        if (!empty($extractedData['document_error'])) {
+            $this->saveResult($result->id, 'invalid', ['Invoice document is unsupported or could not be read by the OCR service.']);
+            return;
         }
-
-        // Convert the OCR response into an array.
-        $extractedData = $response->json();
-
-        if (!is_array($extractedData)) {
-            throw new \RuntimeException(
-                'Invalid response received from OCR service.'
-            );
+        if (!hash_equals($fileHash, (string) ($extractedData['source_pdf_sha256'] ?? ''))) {
+            $this->saveResult($result->id, 'invalid', ['Invoice file changed while being sent for OCR. Please validate again.']);
+            return;
         }
+        $agentic->saveEvidence($result->id, $extractedData);
+        $extractedData['validation_engine'] = FreightAgenticService::ENGINE;
+        $extractedData['input_fingerprint'] = $fingerprint;
 
         // Step 9: Validate extracted invoice details.
         // The validator compares extracted data with freight bill data.
@@ -159,7 +135,7 @@ class ProcessFreightOcr implements ShouldQueue
         );
 
         // Only a positive validator result may pass.
-        $status = $status === 'valid' ? 'valid' : 'invalid';
+        $status = in_array($status, ['valid', 'review_required'], true) ? $status : 'invalid';
 
         // Save the OCR result and freight validation audit together.
         $this->saveResult($result->id, $status, $reasons, $extractedData, $bill);
@@ -168,12 +144,30 @@ class ProcessFreightOcr implements ShouldQueue
     private function saveResult(int $resultId, string $status, array $reasons, ?array $extracted = null, ?Billdata $snapshot = null): void
     {
         DB::transaction(function () use ($resultId, $status, $reasons, $extracted, $snapshot) {
+            // Match the bill-first lock order used when starting or submitting a batch.
+            $record = FreightOcrResult::find($resultId);
+            if (!$record) {
+                return;
+            }
+            $bill = Billdata::whereKey($record->billdata_id)->lockForUpdate()->first();
             $result = FreightOcrResult::whereKey($resultId)->lockForUpdate()->first();
             if (!$result || !in_array($result->status, ['queued', 'processing'], true)) {
                 return;
             }
-            $bill = Billdata::whereKey($result->billdata_id)->lockForUpdate()->first();
             $batch = FreightOcrBatch::findOrFail($result->batch_id);
+            if ($bill && $snapshot && $extracted) {
+                $agentic = app(FreightAgenticService::class);
+                $path = $agentic->invoicePath($bill->freight_invoice_file);
+                $hash = $path ? hash_file('sha256', $path) : false;
+                if (!$hash || !hash_equals((string) ($extracted['input_fingerprint'] ?? ''), $agentic->fingerprint($bill, $hash))) {
+                    $status = 'invalid';
+                    $reasons = ['Freight invoice details changed during OCR validation. Please validate again.'];
+                }
+            }
+            if (!$bill || $bill->submit || $bill->f_return) {
+                $status = 'invalid';
+                $reasons = ['Freight bill is missing, already submitted or returned.'];
+            }
             $remarks = implode('; ', $reasons);
             $result->update([
                 'status' => $status,
@@ -181,6 +175,9 @@ class ProcessFreightOcr implements ShouldQueue
                 'remarks' => $remarks,
                 'extracted' => $extracted
             ]);
+            if (!FreightOcrResult::where('batch_id', $batch->id)->whereIn('status', ['queued', 'processing'])->exists()) {
+                $batch->update(['status' => 'completed']);
+            }
             if (!$bill || $bill->submit || $bill->f_return) {
                 return;
             }
@@ -192,65 +189,11 @@ class ProcessFreightOcr implements ShouldQueue
                 \Illuminate\Support\Carbon::parse($bill->validated_at)->gt($batch->created_at)) {
                 return;
             }
-            if ($snapshot) {
-                foreach (['freight_invoice_file', 'freight_invoice_no', 'freight_amount', 'ref2', 'lr_no'] as $field) {
-                    if ((string) $bill->$field !== (string) $snapshot->$field) {
-                        $message = 'Freight invoice details changed during OCR validation. Please validate again.';
-                        $result->update(['status' => 'invalid', 'remarks' => $message, 'reasons' => [$message]]);
-                        return;
-                    }
-                }
-            }
             $bill->validated_at = now();
             $bill->validated_by = $batch->created_by;
             $bill->validation_remark = $remarks;
             $bill->save();
         });
-    }
-
-    /**
-     * Find the uploaded invoice file.
-     *
-     * Invoice documents are stored inside:
-     * public/uploads/invoice/
-     */
-    private function resolveFile($filename): ?string
-    {
-        // Return if the invoice filename is empty.
-        if (empty($filename)) {
-            return null;
-        }
-
-        // Convert Windows-style paths into normal paths.
-        $relativePath = str_replace('\\', '/', $filename);
-
-        // Remove any slash at the beginning.
-        $relativePath = ltrim($relativePath, '/');
-
-        // Prevent access to files outside the invoice folder.
-        if (str_contains($relativePath, '..')) {
-            return null;
-        }
-
-        // Only allow files from the invoice upload folder.
-        if (!str_starts_with($relativePath, 'uploads/invoice/')) {
-            return null;
-        }
-
-        // Build the complete file path.
-        $fullPath = public_path($relativePath);
-
-        // Check whether the file exists.
-        if (!is_file($fullPath)) {
-            return null;
-        }
-
-        // Check whether the file is readable.
-        if (!is_readable($fullPath)) {
-            return null;
-        }
-
-        return $fullPath;
     }
 
     /**
@@ -261,7 +204,7 @@ class ProcessFreightOcr implements ShouldQueue
         // Record the actual error in Laravel logs.
         Log::error('Freight OCR processing failed', [
             'result_id' => $this->resultId,
-            'error'     => $exception->getMessage()
+            'error'     => get_class($exception)
         ]);
 
         $this->saveResult($this->resultId, 'failed', [

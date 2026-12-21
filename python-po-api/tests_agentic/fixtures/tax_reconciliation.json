@@ -1,0 +1,376 @@
+[
+  {
+    "name": "igst",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "cgst_sgst",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "cgst_amount": "9.00",
+          "sgst_amount": "9.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "aggregate_only",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "gst_total": "18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "avoid_double_counting",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "gst_total": "18.00",
+          "igst_amount": "18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "cess",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "120.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00",
+          "cess_amount": "2.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "rcm_explicit",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "100.00",
+      "tax_evidence": {
+        "values": {
+          "rcm": true
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "printed_zero",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "100.00",
+      "tax_evidence": {
+        "values": {
+          "gst_total": "0.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "rcm_nonzero",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00",
+          "rcm": true
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "no_guessed_zero",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "100.00",
+      "tax_evidence": {
+        "values": {},
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "missing_gross",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": null,
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "mismatch",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.01",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "missing_db_base",
+    "base": null,
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "contradicting_tax_total",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "gst_total": "18.00",
+          "igst_amount": "17.99"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "contradicting_pages",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00"
+        },
+        "conflicts": [
+          "igst_amount"
+        ]
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "negative_tax",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "82.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "-18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "non_numeric_tax",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "unreadable"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "rate_only",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_rate": "18.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "round_off_negative",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.20",
+          "rounding_amount": "-0.20"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "round_off_positive",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "17.75",
+          "rounding_amount": "0.25"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": true
+  },
+  {
+    "name": "large_round_off",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "20.00",
+          "rounding_amount": "-2.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "unprinted_round_off",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.20"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "mixed_components",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "9.00",
+          "cgst_amount": "9.00"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "false_rcm_no_tax",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "100.00",
+      "tax_evidence": {
+        "values": {
+          "rcm": false
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "invalid_rcm_flag",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "100.00",
+      "tax_evidence": {
+        "values": {
+          "rcm": "yes"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "invalid_rounding",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.00",
+          "rounding_amount": null
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  },
+  {
+    "name": "tax_with_precision_error",
+    "base": "100.00",
+    "invoice": {
+      "gross_amount": "118.00",
+      "tax_evidence": {
+        "values": {
+          "igst_amount": "18.001"
+        },
+        "conflicts": []
+      }
+    },
+    "valid": false
+  }
+]
