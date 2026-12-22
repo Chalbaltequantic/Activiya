@@ -260,7 +260,7 @@ def values_from_words(words, field):
     return typed(" ".join(w.text for w in words),FIELDS[field]["type"])
 
 
-def join_wrapped_labels(table_rows, role):
+def join_wrapped_labels(table_rows, role, taxable_gap=.65, taxable_only=False):
     """Join adjacent label fragments only when the combined alias is known."""
     index=INDEXES[role]
     for ri in range(len(table_rows)-1):
@@ -280,13 +280,15 @@ def join_wrapped_labels(table_rows, role):
                     label=norm(a.text+" "+b.text)
                     if label not in index or label==norm(a.text):
                         continue
+                    if taxable_only and label not in ("taxable value", "taxable amount"):
+                        continue
                     horizontal=min(a.box[2],b.box[2])-max(a.box[0],b.box[0])
                     if horizontal<.45*min(a.box[2]-a.box[0],b.box[2]-b.box[0]):
                         continue
                     # Native tax tables often use slightly more leading
                     # between "Taxable" and "Value". Relax only this explicit
                     # semantic label, not arbitrary adjacent text.
-                    gap_limit=.65 if index[label]=="amount" else .4
+                    gap_limit=taxable_gap if index[label]=="amount" else .4
                     if -.25*a.height<=b.box[1]-a.box[3]<=gap_limit*a.height:
                         choices.append((j,b))
             if len(choices)==1:
@@ -308,7 +310,7 @@ def join_wrapped_labels(table_rows, role):
     return [row for row in table_rows if row]
 
 
-def tax_summary_candidates(table_rows, recognized, add):
+def tax_summary_candidates(table_rows, recognized, add, minimum_score=0, explicit_taxable=False):
     """Read an explicit HSN/SAC taxable column only with a reconciled total."""
     covered = set()
     for ri,row in enumerate(table_rows):
@@ -320,6 +322,8 @@ def tax_summary_candidates(table_rows, recognized, add):
         if len(targets)!=1 or any(key in ("lr_number","po_number","invoice_number") for key in fields):
             continue
         a,b,label = targets[0]
+        if explicit_taxable and norm(label) not in ("taxable value", "taxable amount"):
+            continue
         anchor = row[a:b]
         h = median(w.height for w in anchor)
         left = anchor[0].box[0]-.5*h
@@ -334,6 +338,8 @@ def tax_summary_candidates(table_rows, recognized, add):
                                  for _,_,key,raw in recognized[adjacent])
                 if tax_header and not any(any(ch.isdigit() for ch in w.text) for w in candidate):
                     header_rows.append(adjacent)
+        if any(w.score < minimum_score for j in header_rows for w in table_rows[j]):
+            continue
         headers = [(table_rows[j][sa],key,norm(raw)) for j in header_rows
                    for sa,sb,key,raw in recognized[j]]
         if not any(key=="gst_total" or raw in ("gst","cgst","sgst","igst","utgst","cess","tax","tax amount")
@@ -349,6 +355,8 @@ def tax_summary_candidates(table_rows, recognized, add):
         after=max(header_rows)
         for di in range(after+1,min(after+13,len(table_rows))):
             current=table_rows[di]
+            if any(w.score < minimum_score for w in current):
+                break
             if min(w.center for w in current)-max(w.center for w in table_rows[di-1])>3*h:
                 break
             cell=[w for w in current if left <= (w.box[0]+w.box[2])/2 < right]
@@ -384,6 +392,16 @@ def spatial_fields(words, role, source, minimum_value_score=0):
             "score":round(min(w.score for w in anchor+evidence),4)})
     recognized = [labels(row,role) for row in table_rows]
     table_covered = tax_summary_candidates(table_rows, recognized, add) if role=="invoice" and source.startswith("native_pdf") else set()
+    if role=="invoice" and source=="ocr_pixels":
+        # Reuse the HSN/SAC summary rule for OCR, without changing general
+        # OCR geometry or loosening the native-PDF rules. The wrapped label
+        # may have wider leading in a raster scan. Keep all ordinary rows
+        # untouched; the normal two-pass consensus compares these readings.
+        summary_rows = join_wrapped_labels([list(row) for row in table_rows],
+                                           role, taxable_gap=1.3, taxable_only=True)
+        summary_labels = [labels(row, role) for row in summary_rows]
+        tax_summary_candidates(summary_rows, summary_labels, add,
+                               minimum_score=minimum_value_score, explicit_taxable=True)
     for ri, row in enumerate(table_rows):
         if ri in table_covered:
             continue
