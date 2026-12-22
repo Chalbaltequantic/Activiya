@@ -195,6 +195,65 @@ def corroborate_lr(first, second, original, retry):
     return (first, candidate_read) if first.get("lr_number") else (candidate_read, second)
 
 
+def alias_retry_region(reading):
+    """Only crop an independently decoded label/value pair; no fixed template."""
+    if reading.get("method") != "spatial_alias" or not reading.get("lr_number"):
+        return None
+    boxes = []
+    for evidence in reading.get("alias_evidence", []):
+        if evidence.get("value") != reading["lr_number"]:
+            continue
+        label, value = evidence.get("label_box"), evidence.get("value_box")
+        if not label or not value or len(label) != 4 or len(value) != 4:
+            continue
+        if evidence.get("method") not in ("right_of_label", "below_label", "inline"):
+            continue
+        if label[2] <= label[0] or label[3] <= label[1] or value[2] <= value[0] or value[3] <= value[1]:
+            continue
+        boxes.append([min(label[0], value[0]), min(label[1], value[1]),
+                      max(label[2], value[2]), max(label[3], value[3])])
+    return boxes[0] if len(boxes) == 1 else None
+
+
+def recover_alias_crop(page, image, first, second, original, retry, detail):
+    """Bounded third reading, only when one pass has a serial and the other does not."""
+    if bool(first.get("lr_number")) == bool(second.get("lr_number")):
+        return first, second
+    strong, weak, weak_lines, side = (first, second, retry, 0) if first.get("lr_number") else (second, first, original, 1)
+    if weak.get("method", "").startswith("ambiguous") or weak.get("method") == "not_lr_document":
+        return first, second
+    floor = min(config.MIN_SCORE, .75)
+    moderate = spatial.lr_alias_candidate(weak_lines, floor, candidate(weak_lines, floor), "lr")
+    if moderate.get("method", "").startswith("ambiguous") or moderate.get("lr_number") not in (None, strong["lr_number"]):
+        return first, second
+    region = alias_retry_region(strong)
+    isolated_number = strong.get("method") == "serial_label_geometry" and strong.get("number_box")
+    if isolated_number:
+        region = strong["number_box"]
+    if region is None:
+        return first, second
+    high = orientation.rotate(render(page, 2400), detail.get("ocr_rotation_degrees", 0))
+    source = image if side == 0 else high
+    sx, sy = high.width/source.width, high.height/source.height
+    box = safe_box([region[0]*sx,region[1]*sy,region[2]*sx,region[3]*sy], high, 12)
+    if not box or (box[2]-box[0])*(box[3]-box[1]) > high.width*high.height*.12:
+        return first, second
+    patch = high.crop(box)
+    # Preserve original color and geometry rather than making another full page pass.
+    patch.thumbnail((1200, 600))
+    lines = timed_ocr(patch, detail["page"], "labelled LR alias crop")
+    if isolated_number:
+        read = {"lr_number": confirm_crop(lines, config.MIN_SCORE, numeric_only=strong.get("short_label", False)),
+                "method": "isolated_labelled_serial"}
+    else:
+        read = spatial.lr_alias_candidate(lines, config.MIN_SCORE, candidate(lines, config.MIN_SCORE), "lr")
+    detail["alias_crop_retry"] = {"box": box, "ocr_lines": lines, "candidate": read}
+    if read.get("lr_number") != strong["lr_number"]:
+        return first, second
+    read["method"] = "labelled_alias_crop"
+    return (first, read) if side == 0 else (read, second)
+
+
 def lr_data(page, image, first, detail, warnings):
     number = detail["page"]
     crop_box = first.get("number_box")
@@ -242,6 +301,9 @@ def lr_data(page, image, first, detail, warnings):
     if config.SPATIAL_ENABLED and retry_method.startswith("full_page"):
         original = detail["ocr_lines"]
         first, second = corroborate_lr(first, second, original, retry)
+        first, second = recover_alias_crop(page, image, first, second, original, retry, detail)
+        if any(read.get("method") == "labelled_alias_crop" for read in (first, second)):
+            retry_method = "labelled_alias_crop_consensus"
     # If both full-page passes failed, try the labelled serial box itself,
     # never an expected number or a fixed vendor coordinate.
     if (config.SPATIAL_ENABLED and retry_method.startswith("full_page")

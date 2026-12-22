@@ -63,6 +63,10 @@ class FreightGstinValidator
         if ($vendorGstin === null && $labelledVendor !== null && in_array($labelledVendor, $gstins, true)) {
             $notes[] = 'Vendor GSTIN extracted: ' . $labelledVendor . '.';
         }
+        if ($vendorGstin === null && $labelledVendor === null && $vendorCandidate !== null &&
+            $vendorCandidate !== $customerCandidate && in_array($vendorCandidate, $gstins, true)) {
+            $notes[] = 'Possible vendor GSTIN: ' . $vendorCandidate;
+        }
         if ($vendorGstin !== null) {
             if (!in_array($vendorGstin, $gstins, true)) {
                 $errors[] = 'Vendor GSTIN mismatch: ' . $vendorGstin . ' not on invoice';
@@ -83,9 +87,16 @@ class FreightGstinValidator
             $customerGstin = array_values(array_diff($gstins, [$vendorGstin]))[0];
         }
         if ($customerGstin === null) {
-            $errors[] = $gstins
-                ? 'Customer GSTIN not identified'
-                : 'Customer GSTIN unreadable';
+            if ($customerCandidate !== null && $customerCandidate !== $vendorCandidate &&
+                $customerCandidate !== $labelledVendor && in_array($customerCandidate, $gstins, true) &&
+                empty($invoice['gstin_role_conflicts']) && ($invoice['gstin_role_status'] ?? '') !== 'ambiguous') {
+                $sites = $this->sites($customerCandidate);
+                $notes[] = 'Possible customer GSTIN: ' . $customerCandidate .
+                    (count($sites) === 0 ? ' (absent in site master)' : ' (party unconfirmed)');
+            } elseif ($gstins) {
+                $notes[] = 'GSTINs read: ' . implode(', ', $gstins);
+            }
+            $errors[] = $gstins ? 'Customer GSTIN not identified' : 'Customer GSTIN unreadable';
         } elseif (!in_array($customerGstin, $gstins, true) || $customerGstin === $vendorGstin ||
             $customerGstin === $labelledVendor || $customerGstin === $vendorCandidate ||
             ($customerCandidate !== null && $customerCandidate !== $customerGstin)) {

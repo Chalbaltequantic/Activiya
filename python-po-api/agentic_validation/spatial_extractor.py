@@ -847,10 +847,12 @@ def classify_aliases(text, previous):
 
 
 def lr_alias_candidate(lines, min_score, baseline, role):
-    if role!="lr" or baseline.get("lr_number") or baseline.get("method")=="ambiguous_layout":
+    if role!="lr" or baseline.get("lr_number") or str(baseline.get("method", "")).startswith("ambiguous"):
         return baseline
     found=parse_ocr(lines,min_score,"lr")
     value=found["fields"].get("lr_number")
+    if "lr_number" in found["conflicting_fields"]:
+        return {"lr_number": None, "method": "ambiguous_spatial_alias", "role_hint": "lr"}
     if value and "lr_number" not in found["conflicting_fields"]:
         return {"lr_number":value,"method":"spatial_alias","role_hint":"lr",
                 "alias_evidence":found["evidence"].get("lr_number",[])}

@@ -173,6 +173,14 @@ namespace {
     checkDecision($validator, $bill, $data, 'valid', 'Customer GSTIN matched');
     $master->vendorRows = [(object) ['vendor_name' => 'Test Vendor', 'gstin_number' => null]];
     checkDecision($validator, $bill, $data, 'valid', 'Warning: Vendor GSTIN missing in master');
+    $possible = $data;
+    $possible['invoice']['vendor_gstin_candidate'] = '09ABCDE1234F1Z5';
+    $possible['invoice']['customer_gstin_candidate'] = '07ABCDE1234F1Z6';
+    checkDecision($validator, $bill, $possible, 'valid', 'Possible vendor GSTIN');
+    checkDecision($validator, $bill, $possible, 'valid', 'Possible customer GSTIN');
+    $validator->gstRequired = true;
+    checkDecision($validator, $bill, $possible, 'invalid', 'Customer GSTIN not identified');
+    $validator->gstRequired = false;
     $master->vendorRows = $vendorRows;
     $bad = $data; $bad['invoice']['gstins_found'] = ['08ABCDE1234F1Z1', '07ABCDE1234F1Z6'];
     checkDecision($validator, $bill, $bad, 'valid', 'Warning: Vendor GSTIN mismatch');
