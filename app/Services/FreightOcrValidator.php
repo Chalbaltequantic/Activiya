@@ -51,12 +51,19 @@ class FreightOcrValidator
         return config('freight_agentic.gst_validation_required', true) !== false;
     }
 
+    private function remarks(array $messages): array
+    {
+        return array_values(array_unique(array_map(static function ($message) {
+            return rtrim(trim($message), '.; ');
+        }, $messages)));
+    }
+
     public function check(Billdata $bill, array $data): array
     {
         $errors = [];
         $invoice = is_array($data['invoice'] ?? null) ? $data['invoice'] : [];
         if (($data['success'] ?? false) !== true) {
-            $errors[] = 'Unable to read the uploaded invoice document.';
+            $errors[] = 'Invoice unreadable';
         }
         $duplicate = $this->duplicate($bill);
         if ($duplicate) {
@@ -88,9 +95,9 @@ class FreightOcrValidator
             'rcm_scanned_ruled_row_reconciliation',
         ];
         if ($expectedAmount === null) {
-            $errors[] = 'Approved taxable freight amount (a_amount) missing or invalid in database.';
+            $errors[] = 'Taxable amount missing/invalid in database';
         } elseif ($actualAmount === null || !in_array($invoice['amount_basis'] ?? null, $amountBases, true)) {
-            $errors[] = 'Taxable freight amount not found or unreadable; grand total is not substituted.';
+            $errors[] = 'Taxable amount unreadable/unconfirmed';
         } elseif ($expectedAmount !== $actualAmount) {
             $errors[] = "Taxable amount mismatch: Expected $expectedAmount, Found $actualAmount.";
         }
@@ -100,17 +107,26 @@ class FreightOcrValidator
             $errors = array_merge($errors, $gstErrors);
         } else {
             foreach ($gstErrors as $message) {
-                $gstNotes[] = 'GSTIN warning: ' . $message;
+                $gstNotes[] = 'Warning: ' . $message;
             }
         }
-        if (($data['lr_number_match']['exact_match'] ?? false) !== true ||
-            $this->value($data['lr']['lr_number'] ?? null) !== $this->value($bill->lr_no)) {
-            $errors[] = 'Independent scanned LR number not readable or does not exactly match.';
+        $lrCopyNo = $this->value($data['lr']['lr_number'] ?? null);
+        $expectedLrNo = $this->value($bill->lr_no);
+        $lrCopyError = 'LR No. match unconfirmed on LR copy';
+        if (($data['lr_number_match']['exact_match'] ?? false) !== true || $lrCopyNo !== $expectedLrNo) {
+            if ($expectedLrNo === '') {
+                $lrCopyError = 'LR No. missing in database';
+            } elseif ($lrCopyNo === '') {
+                $lrCopyError = 'LR No. unreadable on LR copy';
+            } elseif ($lrCopyNo !== $expectedLrNo) {
+                $lrCopyError = "LR No. mismatch on LR copy: Expected $expectedLrNo, Found $lrCopyNo";
+            }
+            $errors[] = $lrCopyError;
         }
         // Preserve the existing FTL ADHOC approval-file requirement in AI mode too.
         if (strtolower(trim((string) $bill->custom)) === 'ftl' &&
             $bill->freight_type === 'ADHOC' && empty($bill->approval_file)) {
-            $errors[] = 'Approval document is mandatory for FTL ADHOC freight.';
+            $errors[] = 'FTL ADHOC approval missing';
         }
         $conflicts = is_array($invoice['conflicting_fields'] ?? null) ? $invoice['conflicting_fields'] : [];
         $mandatoryFields = ['invoice_number', 'po_number', 'lr_number', 'amount'];
@@ -118,10 +134,10 @@ class FreightOcrValidator
         if ($gstRequired) {
             $mandatoryFields = array_merge($mandatoryFields, ['vendor_gstin', 'customer_gstin']);
         } elseif ($gstConflicts) {
-            $gstNotes[] = 'GSTIN warning: Conflicting invoice GSTIN extraction readings.';
+            $gstNotes[] = 'Warning: Conflicting invoice GSTINs';
         }
         if (array_intersect($conflicts, $mandatoryFields)) {
-            $errors[] = 'Conflicting invoice extraction readings. Please verify the document.';
+            $errors[] = 'Conflicting invoice readings';
         }
         $fieldStatus = $data['field_validation']['status'] ?? null;
         // The Python engine still reports GSTIN presence. Only its exact GSTIN
@@ -130,7 +146,7 @@ class FreightOcrValidator
             $reasons = $data['field_validation']['reasons'] ?? null;
             $gstReason = 'Vendor and customer GSTINs must both be readable on invoice.';
             if (is_array($reasons) && in_array($gstReason, $reasons, true)) {
-                $gstNotes[] = 'GSTIN warning: ' . $gstReason;
+                $gstNotes[] = 'Warning: One or both GSTINs unreadable';
                 $remaining = array_values(array_filter($reasons, static function ($reason) use ($gstReason) {
                     return $reason !== $gstReason;
                 }));
@@ -141,22 +157,22 @@ class FreightOcrValidator
                     $messages = array_filter($remaining, static function ($reason) {
                         return is_string($reason) && trim($reason) !== '';
                     });
-                    $errors = array_merge($errors, $messages ?: ['Invoice extraction checks did not pass.']);
+                    $errors = array_merge($errors, $messages ?: ['Invoice extraction not confirmed']);
                 }
             }
         }
         if ($fieldStatus !== 'valid' && $fieldStatus !== 'review_required' && !$errors) {
             $reasons = array_filter((array) ($data['field_validation']['reasons'] ?? []), 'is_string');
-            $errors = $reasons ? array_values($reasons) : ['Invoice extraction checks did not pass.'];
+            $errors = $reasons ? array_values($reasons) : ['Invoice extraction not confirmed'];
         }
         $notes = array_values(array_unique($gstNotes));
         $stampStatus = $data['lr_stamp_status'] ?? 'unavailable';
         if ($stampStatus === 'candidate_detected') {
-            $notes[] = 'LR stamp detected (visual candidate; authenticity not verified).';
+            $notes[] = 'Possible LR stamp detected';
         } elseif ($stampStatus === 'not_detected') {
-            $notes[] = 'LR stamp not found/readable.';
+            $notes[] = 'LR stamp not detected';
         } else {
-            $notes[] = 'LR stamp not found/readable; inspection unavailable or incomplete.';
+            $notes[] = 'LR stamp check unavailable';
         }
         $integrity = $data['signature_integrity'] ?? [];
         $signatureStatus = $integrity['status'] ?? 'unavailable';
@@ -165,30 +181,35 @@ class FreightOcrValidator
         if (($signature['signature_present'] ?? false) !== true) {
             if (($signature['visible_signature_text'] ?? false) === true) {
                 $signer = $this->value($signature['signer_name'] ?? null);
-                $notes[] = 'Digital signature visible' . ($signer !== '' ? ': ' . $signer : '') .
-                    '; certificate verification unavailable (no confirmed embedded signature).';
+                $notes[] = 'Signature visible' . ($signer !== '' ? ': ' . $signer : '') .
+                    ' (certificate unverified)';
             } else {
-                $notes[] = 'Digital signature not found or could not be confirmed on invoice.';
+                $notes[] = 'Signature not confirmed';
             }
         } elseif ($signatureStatus === 'integrity_failed') {
-            $notes[] = 'Digital signature invalid: PDF integrity verification failed.';
+            $notes[] = 'Signature invalid (PDF integrity failed)';
         } elseif ($certificateStatus === 'invalid') {
-            $notes[] = 'Digital signature certificate invalid.';
+            $notes[] = 'Signature certificate invalid';
         } elseif ($certificateStatus === 'untrusted') {
-            $notes[] = 'Digital signature certificate not trusted by local trust store.';
+            $notes[] = 'Signature certificate untrusted';
         } elseif ($signatureStatus === 'integrity_valid' && $certificateStatus === 'locally_trusted') {
-            $notes[] = 'Digital signature integrity valid; certificate trusted locally. Online revocation not checked.';
+            $notes[] = 'Signature valid locally (revocation unchecked)';
         } elseif ($signatureStatus === 'integrity_valid') {
-            $notes[] = 'Digital signature integrity valid; certificate trust not verified.';
+            $notes[] = 'Signature valid (certificate unverified)';
         } else {
-            $notes[] = 'Digital signature present; certificate validity not verified.';
+            $notes[] = 'Signature present (unverified)';
         }
         if ($errors) {
-            return ['invalid', array_merge(array_unique($errors), $notes)];
+            // Python may report the same LR failure alongside other errors.
+            $errors = array_map(static function ($message) use ($lrCopyError) {
+                return $message === 'Independent scanned LR number not read or does not exactly match.'
+                    ? $lrCopyError : $message;
+            }, $errors);
+            return ['invalid', $this->remarks(array_merge($errors, $notes))];
         }
         if ($fieldStatus === 'review_required') {
-            return ['review_required', array_merge(['Possible delivery discrepancy; manual review required.'], $notes)];
+            return ['review_required', $this->remarks(array_merge(['Delivery discrepancy: manual review'], $notes))];
         }
-        return ['valid', array_merge(['All mandatory automated checks passed'], $notes)];
+        return ['valid', $this->remarks(array_merge(['Mandatory checks passed'], $notes))];
     }
 }

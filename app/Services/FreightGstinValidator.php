@@ -40,18 +40,20 @@ class FreightGstinValidator
         $vendors = $code !== '' ? $this->vendors($code) : [];
         $vendorGstin = null;
         if (count($vendors) !== 1) {
-            $errors[] = count($vendors) > 1 ? 'Vendor code is ambiguous in vendor master.' : 'Vendor not found in vendor master.';
+            $errors[] = count($vendors) > 1 ? 'Duplicate vendor code' : 'Vendor missing in master';
         } else {
             $vendorGstin = $this->gstin($vendors[0]->gstin_number);
             if ($vendorGstin === null) {
-                $errors[] = 'Vendor GSTIN not updated or invalid in vendor master.';
+                $errors[] = trim((string) ($vendors[0]->gstin_number ?? '')) === ''
+                    ? 'Vendor GSTIN missing in master'
+                    : 'Vendor GSTIN invalid in master';
             }
         }
         if (count($gstins) < 2) {
-            $errors[] = 'Vendor and customer GSTINs must both be readable on invoice.';
+            $errors[] = 'One or both GSTINs unreadable';
         }
         if (!empty($invoice['gstin_role_conflicts']) || ($invoice['gstin_role_status'] ?? '') === 'ambiguous') {
-            $errors[] = 'Conflicting vendor/customer GSTIN readings on invoice.';
+            $errors[] = 'Conflicting vendor/customer GSTINs';
         }
         $labelledVendor = $this->gstin($invoice['vendor_gstin'] ?? null);
         $labelledCustomer = $this->gstin($invoice['customer_gstin'] ?? null);
@@ -63,11 +65,11 @@ class FreightGstinValidator
         }
         if ($vendorGstin !== null) {
             if (!in_array($vendorGstin, $gstins, true)) {
-                $errors[] = 'Vendor GSTIN mismatch: registered GSTIN ' . $vendorGstin . ' not found on invoice.';
+                $errors[] = 'Vendor GSTIN mismatch: ' . $vendorGstin . ' not on invoice';
             } elseif (($labelledVendor !== null && $labelledVendor !== $vendorGstin) ||
                 ($vendorCandidate !== null && $vendorCandidate !== $vendorGstin) ||
                 $labelledCustomer === $vendorGstin || $customerCandidate === $vendorGstin) {
-                $errors[] = 'Vendor GSTIN appears under a conflicting invoice party.';
+                $errors[] = 'Vendor GSTIN party conflict';
             } else {
                 $notes[] = 'Vendor GSTIN matched: ' . $vendorGstin . ' (' . trim((string) $vendors[0]->vendor_name) . ').';
             }
@@ -82,22 +84,22 @@ class FreightGstinValidator
         }
         if ($customerGstin === null) {
             $errors[] = $gstins
-                ? 'Customer GSTIN could not be identified unambiguously; GSTINs read: ' . implode(', ', $gstins) . '.'
-                : 'Customer GSTIN not readable.';
+                ? 'Customer GSTIN not identified'
+                : 'Customer GSTIN unreadable';
         } elseif (!in_array($customerGstin, $gstins, true) || $customerGstin === $vendorGstin ||
             $customerGstin === $labelledVendor || $customerGstin === $vendorCandidate ||
             ($customerCandidate !== null && $customerCandidate !== $customerGstin)) {
-            $errors[] = 'Customer GSTIN conflicts with the invoice party readings.';
+            $errors[] = 'Customer GSTIN party conflict';
         } else {
             $sites = $this->sites($customerGstin);
             if (count($sites) === 0) {
-                $errors[] = 'Customer GSTIN ' . $customerGstin . ' not found in site master. Update the customer GSTIN.';
+                $errors[] = 'Customer GSTIN ' . $customerGstin . ' absent in site master';
             } elseif (count($sites) !== 1) {
-                $errors[] = 'Customer GSTIN matches multiple records in site master.';
+                $errors[] = 'Duplicate customer GSTIN in site master';
             } elseif ($this->gstin($sites[0]->gstin_number) !== $customerGstin) {
-                $errors[] = 'Customer GSTIN mismatch in site master.';
+                $errors[] = 'Customer GSTIN mismatch in site master';
             } elseif (trim((string) $sites[0]->plant_site_name) === '') {
-                $errors[] = 'Customer GSTIN found but site name is not updated in site master.';
+                $errors[] = 'Customer site name missing';
             } else {
                 $notes[] = 'Customer GSTIN matched: ' . $customerGstin . ' - ' .
                     trim((string) $sites[0]->plant_site_name) . ' (' . trim((string) $sites[0]->plant_site_code) . ').';
