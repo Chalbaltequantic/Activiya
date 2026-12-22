@@ -10,7 +10,7 @@ from .gstin_roles import resolve_linked_roles
 from . import config, fields, spatial_extractor as spatial, freight_detail, native_rcm, orientation, scanned_table
 from .local_evidence import inspect_scan, REFERENCE, DATE, text_evidence, receiving_candidate_hint, presence_summary
 from .layout import extract_layout
-from .lr_layout import candidate, confirm_crop, split_prefix_candidate, title_serial_region, title_crop_serial, handwriting_region, handwriting_variants, handwriting_serial
+from .lr_layout import candidate, confirm_crop, split_prefix_candidate, title_serial_region, title_crop_serial, handwriting_region, handwriting_variants, handwriting_serial, abbreviated_serial_region, abbreviated_crop_serial
 from .scan_invoice import scan_invoice_fields
 from .ocr_engine import recognize, text_of
 from .signature_checker import inspect_pdf_signature, merge_visible_ocr
@@ -189,7 +189,7 @@ def corroborate_lr(first, second, original, retry):
     if candidate_read.get("lr_number") != strong.get("lr_number"):
         return first, second
     if candidate_read.get("method") not in ("labelled_line_geometry", "serial_label_geometry",
-            "split_prefix_geometry", "spatial_alias"):
+            "split_prefix_geometry", "spatial_alias", "abbreviated_serial_geometry"):
         return first, second
     candidate_read["corroborating_score_floor"] = min(config.MIN_SCORE, .75)
     return (first, candidate_read) if first.get("lr_number") else (candidate_read, second)
@@ -230,6 +230,9 @@ def recover_alias_crop(page, image, first, second, original, retry, detail):
     isolated_number = strong.get("method") == "serial_label_geometry" and strong.get("number_box")
     if isolated_number:
         region = strong["number_box"]
+    abbreviated = strong.get("method") == "abbreviated_serial_geometry"
+    if abbreviated:
+        region = strong.get("number_box")
     if region is None:
         return first, second
     high = orientation.rotate(render(page, 2400), detail.get("ocr_rotation_degrees", 0))
@@ -242,7 +245,10 @@ def recover_alias_crop(page, image, first, second, original, retry, detail):
     # Preserve original color and geometry rather than making another full page pass.
     patch.thumbnail((1200, 600))
     lines = timed_ocr(patch, detail["page"], "labelled LR alias crop")
-    if isolated_number:
+    if abbreviated:
+        read = {"lr_number": abbreviated_crop_serial(lines, config.MIN_SCORE, strong["abbreviation"]),
+                "method": "abbreviated_serial_crop"}
+    elif isolated_number:
         read = {"lr_number": confirm_crop(lines, config.MIN_SCORE, numeric_only=strong.get("short_label", False)),
                 "method": "isolated_labelled_serial"}
     else:
@@ -304,6 +310,39 @@ def lr_data(page, image, first, detail, warnings):
         first, second = recover_alias_crop(page, image, first, second, original, retry, detail)
         if any(read.get("method") == "labelled_alias_crop" for read in (first, second)):
             retry_method = "labelled_alias_crop_consensus"
+    # Faint bare CN/LR/GR labels: two fresh readings of the actual header row.
+    # This is independent of invoice and database values.
+    if (config.SPATIAL_ENABLED and retry_method.startswith("full_page")
+            and not first.get("lr_number") and not second.get("lr_number")
+            and not any(read.get("method","").startswith("ambiguous") or read.get("method") == "not_lr_document"
+                        for read in (first,second))):
+        proposal = abbreviated_serial_region(detail["ocr_lines"],config.MIN_SCORE)
+        from_contrast = False
+        if not proposal:
+            proposal = abbreviated_serial_region(retry,config.MIN_SCORE)
+            from_contrast = True
+        if proposal:
+            high = orientation.rotate(render(page,2400),detail.get("ocr_rotation_degrees",0))
+            sx,sy = (1,1) if from_contrast else (high.width/image.width,high.height/image.height)
+            x,y,a,b = proposal["box"]
+            box = safe_box([x*sx,y*sy,a*sx,b*sy],high)
+            if box and (box[2]-box[0])*(box[3]-box[1]) <= high.width*high.height*.12:
+                focus = high.crop(box)
+                one,two = handwriting_variants(focus)
+                raw = [timed_ocr(patch,number,phase) for patch,phase in
+                       ((one,"abbreviated LR enhanced"),(two,"abbreviated LR background"))]
+                values = [abbreviated_crop_serial(lines,config.MIN_SCORE,proposal["abbreviation"]) for lines in raw]
+                moderate = [candidate(lines,min(config.MIN_SCORE,.75)) for lines in (detail["ocr_lines"],retry)]
+                agreed = bool(values[0] and values[0] == values[1]
+                    and all(not read.get("method","").startswith("ambiguous")
+                            and read.get("lr_number") in (None,values[0]) for read in moderate))
+                detail["abbreviated_serial_retry"] = {"box":box,"abbreviation":proposal["abbreviation"],
+                    "ocr_lines":raw,"readings":values,"confirmed":agreed,
+                    "anchor_pass":"contrast" if from_contrast else "original"}
+                if agreed:
+                    first = {"lr_number":values[0],"method":"abbreviated_header_ink"}
+                    second = {"lr_number":values[1],"method":"abbreviated_header_background"}
+                    retry_method = "abbreviated_header_two_pass"
     # If both full-page passes failed, try the labelled serial box itself,
     # never an expected number or a fixed vendor coordinate.
     if (config.SPATIAL_ENABLED and retry_method.startswith("full_page")

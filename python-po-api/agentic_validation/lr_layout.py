@@ -59,7 +59,7 @@ def split_prefix_candidate(lines, min_score):
         return {"lr_number":None,"method":"ambiguous_split_prefix"}
     return max(found,key=lambda item:item["number_score"]) if found else None
 
-def candidate(lines, min_score):
+def _standard_candidate(lines, min_score):
     """Find an LR serial by its label and geometry, never by vendor name."""
     text = text_of(lines, 0.75)
     direct_values = fields.lr_values(text_of(lines, min_score))
@@ -142,6 +142,126 @@ def candidate(lines, min_score):
         return {"lr_number": None, "method": "ambiguous_layout",
                 "role_hint": "lr" if role == "lr" or transport_form else None}
     return labelled_line_candidate(lines, direct, min_score)
+
+
+
+# Bare abbreviations are meaningful only in the corresponding receipt header.
+# Do not add them as global invoice or text aliases (CN may mean credit note).
+_SHORT_TITLES = {"CN": "CONSIGNMENT NOTE", "LR": "LORRY RECEIPT", "GR": "GOODS RECEIPT"}
+_SHORT_LABEL = r"(C\.?\s*N\.?|L\.?\s*R\.?|G\.?\s*R\.?)"
+_SHORT_NUMBER = r"\d{5,12}"
+
+
+def _short_tag(value):
+    return re.sub(r"[^A-Z]", "", value.upper())
+
+
+def _short_labels(lines, floor):
+    for line in lines:
+        if line["score"] < floor:
+            continue
+        match = re.fullmatch(_SHORT_LABEL + r"(?=$|[ \t:#])\s*[:#]?\s*(.*)", line["text"].strip(), re.I)
+        if not match:
+            continue
+        tag, tail = _short_tag(match.group(1)), match.group(2).strip()
+        # A blank or faint/partial numeric value is a region proposal only.
+        # Exclude CN Date, CN Amount, CN Copy, CN No, etc.
+        if re.fullmatch(r"[\d? .]*", tail):
+            yield line, tag, tail
+
+
+def _short_header_labels(lines, min_score, region_only=False):
+    floor = min(min_score, .75)
+    label_floor = min(floor, .60) if region_only else floor
+    for line, tag, tail in _short_labels(lines, label_floor):
+        x,y,a,b = bounds(line)
+        h = max(1,b-y)
+        for title in lines:
+            if title["score"] < floor or " ".join(title["text"].strip().upper().split()) != _SHORT_TITLES[tag]:
+                continue
+            tx,ty,ta,tb = bounds(title)
+            # Header proximity, not fixed page coordinates. The left edge of
+            # the label may be left of a centered title; it must be just below.
+            if 0 <= y-tb <= 4*max(h,tb-ty) and tx-(ta-tx) <= x <= ta+h:
+                yield line, tag, tail
+                break
+
+
+def _short_readings(lines, label, tag, tail, min_score):
+    x,y,a,b = bounds(label)
+    h = max(1,b-y)
+    if re.fullmatch(_SHORT_NUMBER, tail) and label["score"] >= min_score:
+        yield {"lr_number":tail, "number_box":bounds(label), "number_score":label["score"]}
+    elif not tail:
+        for value in lines:
+            if value["score"] < min_score or not re.fullmatch(_SHORT_NUMBER,value["text"].strip()):
+                continue
+            u,v,c,d = bounds(value)
+            overlap = max(0,min(b,d)-max(y,v))
+            if -0.25*h <= u-a <= 5*h and overlap >= .55*min(h,max(1,d-v)):
+                yield {"lr_number":value["text"].strip(),
+                       "number_box":(min(x,u),min(y,v),max(a,c),max(b,d)),
+                       "number_score":value["score"]}
+
+
+def abbreviated_serial_candidate(lines, min_score):
+    if fields.classify(text_of(lines, .75)) in ("invoice","confirmation_email","receiving","email_continuation"):
+        return None
+    reads = []
+    for label,tag,tail in _short_header_labels(lines,min_score):
+        for item in _short_readings(lines,label,tag,tail,min_score):
+            reads.append({**item,"method":"abbreviated_serial_geometry","role_hint":"lr",
+                          "abbreviation":tag,"label_score":label["score"]})
+    if len({item["lr_number"] for item in reads}) > 1:
+        return {"lr_number":None,"method":"ambiguous_abbreviated_serial","role_hint":"lr"}
+    return max(reads,key=lambda item:item["number_score"]) if reads else None
+
+
+def abbreviated_serial_region(lines, min_score):
+    """A title plus a bare label can anchor a faint-number retry."""
+    if fields.classify(text_of(lines,.75)) != "lr":
+        return None
+    labels = list(_short_header_labels(lines,min_score,region_only=True))
+    if len(labels) != 1:
+        return None
+    label,tag,tail = labels[0]
+    x,y,a,b = bounds(label)
+    h = max(1,b-y)
+    # Only the label row, not Trip Id, date or the next field.
+    right = max(a,x+12*h)
+    return {"box":[x-.25*h,y-.25*h,right,b+.25*h],"abbreviation":tag}
+
+
+def abbreviated_crop_serial(lines, min_score, abbreviation):
+    """Re-read the label and value in a header-anchored crop."""
+    reads = []
+    for label,tag,tail in _short_labels(lines,min(min_score,.75)):
+        if tag == abbreviation:
+            reads.extend(_short_readings(lines,label,tag,tail,min_score))
+    values = {item["lr_number"] for item in reads}
+    if len(values) != 1:
+        return None
+    value = next(iter(values))
+    # Reject another numeric group or partial/unreadable serial in the crop.
+    for line in lines:
+        if line["score"] >= .50:
+            digits = re.findall(r"\d+",line["text"])
+            if digits and digits != [value]:
+                return None
+    return value
+
+
+def candidate(lines, min_score):
+    standard = _standard_candidate(lines,min_score)
+    if standard.get("method","").startswith("ambiguous") or standard.get("method") == "not_lr_document":
+        return standard
+    abbreviated = abbreviated_serial_candidate(lines,min_score)
+    if not abbreviated:
+        return standard
+    if not abbreviated.get("lr_number") or standard.get("lr_number") not in (None,abbreviated["lr_number"]):
+        return {"lr_number":None,"method":"ambiguous_abbreviated_serial","role_hint":"lr"}
+    # Keep the existing method when it independently found the same serial.
+    return standard if standard.get("lr_number") else abbreviated
 
 
 def confirm_crop(lines, min_score, numeric_only=True):
