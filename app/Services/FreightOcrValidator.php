@@ -46,6 +46,11 @@ class FreightOcrValidator
         return new FreightGstinValidator();
     }
 
+    protected function gstValidationRequired(): bool
+    {
+        return config('freight_agentic.gst_validation_required', true) !== false;
+    }
+
     public function check(Billdata $bill, array $data): array
     {
         $errors = [];
@@ -92,7 +97,14 @@ class FreightOcrValidator
             $amountMatched = "Taxable amount matched: Database $expectedAmount, Invoice $actualAmount.";
         }
         [$gstErrors, $gstNotes] = $this->gstinValidator()->check($bill, $invoice);
-        $errors = array_merge($errors, $gstErrors);
+        $gstRequired = $this->gstValidationRequired();
+        if ($gstRequired) {
+            $errors = array_merge($errors, $gstErrors);
+        } else {
+            foreach ($gstErrors as $message) {
+                $gstNotes[] = 'GSTIN warning: ' . $message;
+            }
+        }
         if (($data['lr_number_match']['exact_match'] ?? false) !== true ||
             $this->value($data['lr']['lr_number'] ?? null) !== $this->value($bill->lr_no)) {
             $errors[] = 'Independent scanned LR number not readable or does not exactly match.';
@@ -103,15 +115,43 @@ class FreightOcrValidator
             $errors[] = 'Approval document is mandatory for FTL ADHOC freight.';
         }
         $conflicts = is_array($invoice['conflicting_fields'] ?? null) ? $invoice['conflicting_fields'] : [];
-        if (array_intersect($conflicts, ['invoice_number', 'po_number', 'lr_number', 'amount', 'vendor_gstin', 'customer_gstin'])) {
+        $mandatoryFields = ['invoice_number', 'po_number', 'lr_number', 'amount'];
+        $gstConflicts = array_intersect($conflicts, ['vendor_gstin', 'customer_gstin']);
+        if ($gstRequired) {
+            $mandatoryFields = array_merge($mandatoryFields, ['vendor_gstin', 'customer_gstin']);
+        } elseif ($gstConflicts) {
+            $gstNotes[] = 'GSTIN warning: Conflicting invoice GSTIN extraction readings.';
+        }
+        if (array_intersect($conflicts, $mandatoryFields)) {
             $errors[] = 'Conflicting invoice extraction readings. Please verify the document.';
         }
         $fieldStatus = $data['field_validation']['status'] ?? null;
+        // The Python engine still reports GSTIN presence. Only its exact GSTIN
+        // failure may be downgraded; all other extraction failures remain blocking.
+        if (!$gstRequired && $fieldStatus === 'invalid') {
+            $reasons = $data['field_validation']['reasons'] ?? null;
+            $gstReason = 'Vendor and customer GSTINs must both be readable on invoice.';
+            if (is_array($reasons) && in_array($gstReason, $reasons, true)) {
+                $gstNotes[] = 'GSTIN warning: ' . $gstReason;
+                $remaining = array_values(array_filter($reasons, static function ($reason) use ($gstReason) {
+                    return $reason !== $gstReason;
+                }));
+                if (!$remaining) {
+                    $fieldStatus = !empty($data['lr']['delivery_exception_candidates']) ? 'review_required' : 'valid';
+                } else {
+                    // Do not allow an unknown, empty or malformed reason to pass.
+                    $messages = array_filter($remaining, static function ($reason) {
+                        return is_string($reason) && trim($reason) !== '';
+                    });
+                    $errors = array_merge($errors, $messages ?: ['Invoice extraction checks did not pass.']);
+                }
+            }
+        }
         if ($fieldStatus !== 'valid' && $fieldStatus !== 'review_required' && !$errors) {
             $reasons = array_filter((array) ($data['field_validation']['reasons'] ?? []), 'is_string');
             $errors = $reasons ? array_values($reasons) : ['Invoice extraction checks did not pass.'];
         }
-        $notes = $gstNotes;
+        $notes = array_values(array_unique($gstNotes));
         if (isset($amountMatched) && !in_array('amount', $conflicts, true)) {
             $notes[] = $amountMatched;
         }

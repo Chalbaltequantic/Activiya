@@ -47,6 +47,11 @@ namespace {
         'gstin_number' => '07ABCDE1234F1Z6']]];
     $validator = new class extends FreightOcrValidator {
         public $master;
+        public $gstRequired = true;
+        protected function gstValidationRequired(): bool
+        {
+            return $this->gstRequired;
+        }
         protected function gstinValidator(): FreightGstinValidator
         {
             return $this->master;
@@ -162,6 +167,53 @@ namespace {
     $validator->duplicateMessage = null;
     $adhoc = clone $bill; $adhoc->freight_type = 'ADHOC';
     checkDecision($validator, $adhoc, $data, 'invalid', 'Approval document is mandatory');
+    // GSTIN detection and master matching remain active in warning-only mode.
+    $validator->gstRequired = false;
+    checkDecision($validator, $bill, $data, 'valid', 'Vendor GSTIN matched');
+    checkDecision($validator, $bill, $data, 'valid', 'Customer GSTIN matched');
+    $master->vendorRows = [(object) ['vendor_name' => 'Test Vendor', 'gstin_number' => null]];
+    checkDecision($validator, $bill, $data, 'valid', 'GSTIN warning: Vendor GSTIN not updated');
+    $master->vendorRows = $vendorRows;
+    $bad = $data; $bad['invoice']['gstins_found'] = ['08ABCDE1234F1Z1', '07ABCDE1234F1Z6'];
+    checkDecision($validator, $bill, $bad, 'valid', 'GSTIN warning: Vendor GSTIN mismatch');
+    $master->siteRows = [];
+    checkDecision($validator, $bill, $data, 'valid', 'not found in site master');
+    $master->siteRows = $siteRows;
+    $bad = $data; $bad['invoice']['gstin_role_conflicts'] = ['customer_gstin'];
+    checkDecision($validator, $bill, $bad, 'valid', 'GSTIN warning: Conflicting vendor/customer GSTIN');
+    $bad = $data; $bad['invoice']['conflicting_fields'] = ['customer_gstin'];
+    checkDecision($validator, $bill, $bad, 'valid', 'GSTIN warning: Conflicting invoice GSTIN');
+    $bad = $data; $bad['invoice']['gstins_found'] = [];
+    $gstReason = 'Vendor and customer GSTINs must both be readable on invoice.';
+    $bad['field_validation'] = ['status' => 'invalid', 'reasons' => [$gstReason]];
+    checkDecision($validator, $bill, $bad, 'valid', 'GSTIN warning: ' . $gstReason);
+    $bad['lr']['delivery_exception_candidates'] = ['Short received'];
+    checkDecision($validator, $bill, $bad, 'review_required', 'manual review required');
+    unset($bad['lr']['delivery_exception_candidates']);
+    $bad['field_validation']['reasons'][] = 'Freight detail: annexure could not be linked unambiguously.';
+    checkDecision($validator, $bill, $bad, 'invalid', 'annexure could not be linked');
+    $bad['field_validation']['reasons'] = [$gstReason, null];
+    checkDecision($validator, $bill, $bad, 'invalid', 'extraction checks did not pass');
+    $bad['field_validation']['reasons'] = [];
+    checkDecision($validator, $bill, $bad, 'invalid', 'extraction checks did not pass');
+    $bad['field_validation']['reasons'] = [$gstReason];
+    foreach (['invoice_number', 'po_number', 'lr_number', 'amount'] as $key) {
+        $missing = $bad; unset($missing['invoice'][$key]);
+        checkDecision($validator, $bill, $missing, 'invalid');
+    }
+    $bad['invoice']['conflicting_fields'] = ['customer_gstin', 'amount'];
+    checkDecision($validator, $bill, $bad, 'invalid', 'Conflicting invoice extraction');
+    unset($bad['invoice']['conflicting_fields']);
+    $bad['lr_number_match']['exact_match'] = false;
+    checkDecision($validator, $bill, $bad, 'invalid', 'Independent scanned LR');
+    checkDecision($validator, $adhoc, $data, 'invalid', 'Approval document is mandatory');
+    $validator->duplicateMessage = 'Duplicate invoice';
+    checkDecision($validator, $bill, $data, 'invalid', 'Duplicate invoice');
+    $validator->duplicateMessage = null;
+    $validator->gstRequired = true;
+    $bad = $data; $bad['invoice']['gstins_found'] = [];
+    $bad['field_validation'] = ['status' => 'invalid', 'reasons' => [$gstReason]];
+    checkDecision($validator, $bill, $bad, 'invalid', 'GSTINs must both be readable');
     $service = new FreightAgenticService();
     $a = $service->fingerprint($bill, str_repeat('a', 64));
     $changed = clone $bill; $changed->a_amount = '13954.01';
