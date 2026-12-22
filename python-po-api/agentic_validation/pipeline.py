@@ -6,13 +6,14 @@ import pymupdf
 from PIL import Image, ImageOps
 
 from . import tax_reconciliation
+from .gstin_roles import resolve_linked_roles
 from . import config, fields, spatial_extractor as spatial, freight_detail, native_rcm, orientation, scanned_table
 from .local_evidence import inspect_scan, REFERENCE, DATE, text_evidence, receiving_candidate_hint, presence_summary
 from .layout import extract_layout
 from .lr_layout import candidate, confirm_crop, split_prefix_candidate, title_serial_region, title_crop_serial, handwriting_region, handwriting_variants, handwriting_serial
 from .scan_invoice import scan_invoice_fields
 from .ocr_engine import recognize, text_of
-from .signature_checker import inspect_pdf_signature
+from .signature_checker import inspect_pdf_signature, merge_visible_ocr
 from .receiving import read_receiving
 from .evidence_export import native_lines, signature_widgets, safe_box
 
@@ -677,6 +678,7 @@ def extract(path, supporting_document_type="auto", evidence_archive=None):
 
     invoice, invoice_sources = merge_invoices(records["invoice"], warnings)
     invoice = freight_detail.link_invoice(invoice, records["freight_detail"], warnings)
+    invoice = resolve_linked_roles(invoice)
     lr, lr_sources = merge_lrs(records["lr"], warnings)
     email = pick_support(records["confirmation_email"], "confirmation email", warnings)
 
@@ -716,6 +718,34 @@ def extract(path, supporting_document_type="auto", evidence_archive=None):
     # Signature evidence must belong to a selected invoice, not an LR or
     # unrelated page. An ambiguous invoice selection has no signature pass.
     signature = inspect_pdf_signature(path, invoice_sources)
+    signature_reads = []
+    for record in records["invoice"]:
+        if record["page"] not in invoice_sources:
+            continue
+        detail = record["detail"]
+        fallback = detail.get("native_ocr_fallback", {}).get("ocr_evidence", {})
+        for source in (detail, fallback):
+            for key in ("ocr_lines", "retry_ocr_lines"):
+                if source.get(key):
+                    signature_reads.append((record["page"], source[key], "invoice_" + key))
+    signature = merge_visible_ocr(signature, signature_reads)
+    # A native invoice may have a raster-only signature appearance. At most
+    # one extra bounded OCR pass, only on a selected native invoice page with
+    # raster images and no embedded or already readable signature.
+    if not signature.get("visible_signature_text") and not signature.get("signature_present"):
+        try:
+            with pymupdf.open(path) as signature_doc:
+                for record in records["invoice"]:
+                    if record["page"] not in invoice_sources or record["detail"].get("ocr_method") != "native_pdf":
+                        continue
+                    page = signature_doc[record["page"] - 1]
+                    if not page.get_image_info():
+                        continue
+                    lines = timed_ocr(render(page, 2400), record["page"], "signature appearance")
+                    signature = merge_visible_ocr(signature, [(record["page"], lines, "native_raster_ocr")])
+                    break
+        except Exception as exc:
+            log.warning("Optional signature appearance OCR unavailable: %s", type(exc).__name__)
     raw_lr = lr.get("lr_number")
     invoice_lr = invoice.get("lr_number")
     exact = bool(raw_lr and invoice_lr and raw_lr == invoice_lr)
@@ -763,6 +793,7 @@ def extract(path, supporting_document_type="auto", evidence_archive=None):
         },
         "checks": {
             "invoice_signature": "present" if signature.get("signature_present") else "not_confirmed",
+            "invoice_signature_appearance": "visible" if signature.get("visible_signature_text") else "not_confirmed",
             "invoice_stamp": page_check(records["invoice"], "stamp_visible"),
             "lr_signature": page_check(records["lr"], "signature_visible"),
             "lr_stamp": page_check(records["lr"], "stamp_visible"),

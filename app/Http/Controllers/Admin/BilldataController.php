@@ -1082,84 +1082,7 @@ class BilldataController extends Controller
 		
         return view('admin.billdata.freightupdate',compact(['pagetitle','title','entries','updatedentries']));
     }
-	
-	/*public function updateMultiple(Request $request)
-	{
-		$amountMismatches = [];
-        $fileErrors = [];
-        $saveErrors = [];
-		$successCount = 0;
-
-
-		foreach ($request->data as $row) 
-		{
-			$entry = Billdata::find($row['id']);
-			if (!$entry) {
-                continue; // skip if entry not found
-            }
-
-			// Normalize entered amount (remove commas)
-			//$enteredAmount = (int)str_replace(',', '', $row['amount']);
-			$enteredAmount = (int)preg_replace("/,+/", "", $row['freight_amount']);
-			$expectedAmount = (int)$entry->a_amount; 
-			
-			$freight_inv_dt = $row['freight_invoice_date'];
-			//$freightinv_date = Carbon::parse($freight_inv_dt)->format('Y-m-d');
-
-			$date = Carbon::createFromFormat('!d/m/Y', $freight_inv_dt);
-			$freightinv_date = $date->format('Y-m-d');
-			
-			$lr_no = $entry->lr_no;
-			
-			 if ($enteredAmount !== $expectedAmount) {
-                $amountMismatches[] = [
-                    'id' => $entry->id,
-                    'order_ref_no' => $entry->ref1 ?? 'N/A',
-                    'entered' => $row['freight_amount'],
-                    'expected' => number_format($expectedAmount)
-                ];
-                continue;
-            }
-			
-			
-			$createddate = date('Y-m-d');
-			 try{
-					$entry->freight_invoice_no = $row['freight_invoice_no'];
-					$entry->freight_invoice_date = $freightinv_date;
-					$entry->freight_amount = $enteredAmount;
-					$entry->freight_info_updated_by = Auth::user()->id;				
-					$entry->freight_info_updated_at = $createddate;				
-					$entry->save();
-					 $successCount++;
-				} 
-				catch (\Exception $e) 
-				{
-
-					Log::error("Save failed for LR No: {$lr_no} — Error: " . $e->getMessage());
-					
-					$saveErrors[] = "Unexpected error while saving data for LR No: {$lr_no}";
-				}
-		} //for loop 
 		
-		 // Prepare messages
-			$successMessage = null;
-
-			if ($successCount > 0) {
-				$successMessage = "{$successCount} record(s) updated successfully.";
-			}
-
-			if ($successCount === 0 && empty($amountMismatches) && empty($saveErrors)) {
-				$successMessage = "No changes were made.";
-			}
-		 return redirect()->back()->with([
-        'success' => $successMessage,
-            'mismatches' => $amountMismatches,
-            'fileErrors' => $fileErrors,
-            'saveErrors' => $saveErrors,
-			]);
-	}*/
-	
-	
 	public function updateMultiple(Request $request)
 	{
 		$amountMismatches = [];
@@ -1439,160 +1362,6 @@ class BilldataController extends Controller
 		return response()->json($results);
 	}
 
-	
-/*	public function storeValidatedData(Request $request)
-	{
-		// Preserve original indexes for correct remark mapping
-		$validatedIds = (array) $request->input('validated_ids', []);
-
-		$submittedIds = array_values(array_filter(
-			array_map('strval', (array) $request->input('submitted_ids', [])),
-			fn($id) => trim($id) !== ''
-		));
-
-		$returnedIds = array_values(array_filter(
-			array_map('strval', (array) $request->input('returned_ids', [])),
-			fn($id) => trim($id) !== ''
-		));
-
-		$remarks = (array) $request->input('remark', []);
-
-		$returned_at = date('Y-m-d H:i:s');
-
-		// Check whether at least one valid ID is selected
-		$hasSelectedIds = false;
-
-		foreach ($validatedIds as $id) {
-			if (trim((string) $id) !== '') {
-				$hasSelectedIds = true;
-				break;
-			}
-		}
-
-		if (!$hasSelectedIds) {
-			return redirect()->back()->with(
-				'error',
-				'No records selected.'
-			);
-		}
-
-		DB::beginTransaction();
-
-		try {
-
-			$created_by = Auth::user()->id;
-			$createddate = date('Y-m-d H:i:s');
-
-			foreach ($validatedIds as $index => $id) {
-
-				// Skip empty IDs without changing original indexes
-				if (trim((string) $id) === '') {
-					continue;
-				}
-
-				$entry = Billdata::find($id);
-
-				if (!$entry) {
-					continue;
-				}
-
-				// Preserve original server-side OCR validation
-				// Existing manual flows remain intact when no OCR exists
-				$ocrResult = \App\Models\FreightOcrResult::where(
-					'billdata_id',
-					$entry->id
-				)
-				->orderByDesc('id')
-				->first();
-
-				// Existing OCR Submit restriction
-				if (
-					$ocrResult &&
-					in_array((string) $id, $submittedIds, true) &&
-					$ocrResult->status !== 'valid'
-				) {
-					throw new \RuntimeException(
-						'Cannot submit LR ' .
-						$entry->lr_no .
-						': OCR status is ' .
-						$ocrResult->status .
-						'. ' .
-						$ocrResult->remarks
-					);
-				}
-
-				// Existing OCR Return restriction
-				if (
-					$ocrResult &&
-					in_array((string) $id, $returnedIds, true) &&
-					!in_array(
-						$ocrResult->status,
-						['invalid', 'valid'],
-						true
-					)
-				) {
-					throw new \RuntimeException(
-						'Cannot return LR ' .
-						$entry->lr_no .
-						' while OCR is ' .
-						$ocrResult->status
-					);
-				}
-
-				/*
-				 * SUBMITTED
-				 */
-	/*			if (in_array((string) $id, $submittedIds, true)) {
-
-					$entry->validated_status = 'submitted';
-					$entry->submit = 1;
-					$entry->f_return = 0;
-
-					$entry->validated_by = $created_by;
-					$entry->validated_at = $createddate;
-
-					// Existing email dispatch remains disabled
-					// Mail is sent after freight bill approval
-					// SendValidatedFreightMailJob::dispatch($entry->id);
-
-				}
-
-				/*
-				 * RETURNED
-				 */
-		/*		elseif (in_array((string) $id, $returnedIds, true)) {
-
-					$entry->validated_status = 'returned';
-					$entry->submit = 0;
-					$entry->f_return = 1;
-
-					$entry->returned_at = $returned_at;
-				}
-
-				// Preserve original row-to-remark mapping
-				$entry->validation_remark = $remarks[$index] ?? '';
-
-				$entry->save();
-			}
-
-			DB::commit();
-
-			return redirect()->back()->with(
-				'success',
-				'Records updated successfully. Emails are processing in background.'
-			);
-
-		} catch (\Exception $e) {
-
-			DB::rollBack();
-
-			return redirect()->back()->with(
-				'error',
-				$e->getMessage()
-			);
-		}
-	}
-*/
 
 public function storeValidatedData(Request $request)
 {
@@ -2027,8 +1796,12 @@ public function storeValidatedData(Request $request)
 			if ($request->hasFile('freight_invoice_file')) {
 
 				$file = $request->file('freight_invoice_file');
+				
+				$originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+				$originalName = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '_', $originalName), '_-');
+				$originalName = $originalName !== '' ? $originalName : 'invoice';
 
-				$filename = time() . '_invoice_' . $file->getClientOriginalName();
+				$filename = time() . '_invoice_' . $originalName . '.' . strtolower($file->getClientOriginalExtension());
 
 				$file->move( public_path('uploads/invoice'), $filename);
 
@@ -2042,7 +1815,11 @@ public function storeValidatedData(Request $request)
 
 				$file = $request->file('pod_file');
 
-				$filename = time() . '_pod_' . $file->getClientOriginalName();
+				$originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+				$originalName = trim(preg_replace('/[^a-zA-Z0-9_-]+/', '_', $originalName), '_-');
+				$originalName = $originalName !== '' ? $originalName : 'pod';
+
+				$filename = time() . '_pod_' . $originalName . '.' . strtolower($file->getClientOriginalExtension());
 
 				$file->move(public_path('uploads/pod'), $filename );
 

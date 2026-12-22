@@ -7,7 +7,9 @@ import pymupdf
 
 def visible_signature_details(raw):
     """Extract the displayed name/date only; never treat display text as proof."""
-    marker = re.search(r'\bdigitally\s+signed\b', raw, re.I)
+    marker = re.search(r'\b(?:digitally\s+(?:signed|authenticated)|electronically\s+signed)\b(?:\s+by\b)?', raw, re.I)
+    if marker and re.search(r'\b(?:not|never)\s*$', raw[max(0, marker.start()-24):marker.start()], re.I):
+        marker = None
     result = {
         'visible_signature_text': bool(marker),
         'signer_name': None,
@@ -20,14 +22,16 @@ def visible_signature_details(raw):
     # become signing dates. A multiline name is allowed before a Date label.
     visible = raw[marker.start():marker.start()+220]
     name = re.search(
-        r'digitally\s+signed\s+by\s+([A-Za-z][A-Za-z .\'\-\r\n]{1,100}?)'
+        r'(?:digitally\s+(?:signed|authenticated)|electronically\s+signed)\s+by\s+([A-Za-z][A-Za-z .\'\-\r\n]{1,100}?)'
         r'\s*(?=Date(?:\s*&\s*Time)?\s*:|20\d{2}[./-]\d{2})',
         visible, re.I,
     )
     if not name:
-        name = re.search(r'digitally\s+signed\s+by\s+([A-Za-z][A-Za-z .\'\-]{1,55})', visible, re.I)
+        name = re.search(r'(?:digitally\s+(?:signed|authenticated)|electronically\s+signed)\s+by\s+([A-Za-z][A-Za-z .\'\-]{1,55})', visible, re.I)
     if name:
-        result['signer_name'] = ' '.join(name.group(1).split())
+        person = ' '.join(name.group(1).split())
+        person = re.split(r'\b(?:authori[sz]ed signatory|signature|for and on behalf|date)\b', person, maxsplit=1, flags=re.I)[0].strip()
+        result['signer_name'] = person or None
     date = re.search(
         r'(?:Date\s*:\s*)?(20\d{2})[./-](\d{2})[./-](\d{2})\s+(\d{2}:\d{2}:\d{2})'
         r"(?:\s*(AM|PM))?(?:\s*(?:Z|[+-]\d{2}(?::|'?)[0-5]\d'?))?",
@@ -114,6 +118,8 @@ def inspect_pdf_signature(path, invoice_pages=None):
             evidence = visible_signature_details(page.get_text('text'))
             if evidence['visible_signature_text']:
                 result['visible_signature_text'] = True
+                result['visible_signature_source'] = 'native_pdf_text'
+                result['visible_signature_page'] = number
                 if evidence['signer_name']:
                     result['signer_name'] = evidence['signer_name']
                 if evidence['signed_at']:
@@ -131,3 +137,24 @@ def inspect_pdf_signature(path, invoice_pages=None):
     else:
         result['warnings'].append('No PDF signature field found on selected invoice pages')
     return result
+
+
+def merge_visible_ocr(signature, page_reads, min_score=0.80):
+    """Use only selected invoice OCR passes as appearance evidence, never as a PDF signature."""
+    if signature.get("visible_signature_text"):
+        return signature
+    for page_number, lines, method in page_reads:
+        text = "\n".join(str(line.get("text", "")) for line in lines
+                         if float(line.get("score", 0)) >= min_score)
+        evidence = visible_signature_details(text)
+        if evidence["visible_signature_text"]:
+            for key, value in evidence.items():
+                if value is not None and not signature.get(key):
+                    signature[key] = value
+            signature["visible_signature_text"] = True
+            signature["visible_signature_source"] = method
+            signature["visible_signature_page"] = page_number
+            if evidence.get("signed_at") and not signature.get("signed_at_source"):
+                signature["signed_at_source"] = "ocr_visible_signature_text"
+            break
+    return signature

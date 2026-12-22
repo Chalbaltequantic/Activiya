@@ -195,6 +195,18 @@ class StampEvidenceArchive(EvidenceArchive):
             "Cryptographic authenticity: NOT VERIFIED",
             "",
         ]
+        appearance = result.get("invoice_digital_signature") or {}
+        if appearance.get("visible_signature_text"):
+            manifest["invoice_signature_appearance"] = {
+                "visible": True,
+                "signer_name": appearance.get("signer_name"),
+                "signature_text": appearance.get("signature_text"),
+                "source_page": appearance.get("visible_signature_page"),
+                "source": appearance.get("visible_signature_source"),
+                "authenticity": "not_verified",
+            }
+            report.extend(["Selected invoice visible signature evidence:",
+                           json.dumps(manifest["invoice_signature_appearance"], ensure_ascii=False, indent=2), ""])
         if signature_verification is not None:
             manifest["invoice_signature_verification"] = signature_verification
             report.extend(["Local invoice signature verification:",

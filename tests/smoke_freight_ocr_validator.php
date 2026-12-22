@@ -90,7 +90,7 @@ namespace {
     }
     checkDecision($validator, $bill, $data, 'valid', 'LR stamp not found/readable.');
     $candidate = $data; $candidate['lr_stamp_status'] = 'candidate_detected';
-    checkDecision($validator, $bill, $candidate, 'valid', 'LR stamp candidate detected');
+    checkDecision($validator, $bill, $candidate, 'valid', 'LR stamp detected (visual candidate');
     $bad = $data; $bad['invoice_digital_signature']['signature_present'] = false;
     checkDecision($validator, $bill, $bad, 'valid', 'Digital signature not found');
     $bad = $data; $bad['signature_integrity']['status'] = 'integrity_failed';
@@ -128,15 +128,15 @@ namespace {
     checkDecision($validator, $bill, $data, 'invalid', 'multiple records');
     $master->siteRows = $siteRows;
     $bad = $data; $bad['invoice']['gross_amount'] = '16466.01';
-    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    checkDecision($validator, $bill, $bad, 'valid');
     $bad = $data; unset($bad['invoice']['gross_amount']);
-    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    checkDecision($validator, $bill, $bad, 'valid');
     $bad = $data; unset($bad['invoice']['tax_evidence']);
-    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    checkDecision($validator, $bill, $bad, 'valid');
     $bad = $data; $bad['invoice']['conflicting_fields'] = ['gross_amount'];
-    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    checkDecision($validator, $bill, $bad, 'valid');
     $bad = $data; $bad['invoice']['tax_evidence']['conflicts'] = ['igst_amount'];
-    checkDecision($validator, $bill, $bad, 'valid', 'Taxable amount matched');
+    checkDecision($validator, $bill, $bad, 'valid');
     $bad = $data; $bad['invoice']['amount_basis'] = 'gross_total';
     checkDecision($validator, $bill, $bad, 'invalid', 'grand total is not substituted');
     $bad = $data; unset($bad['invoice']['amount']);
@@ -149,9 +149,9 @@ namespace {
     $changed = clone $bill; $changed->a_amount = 'not available';
     checkDecision($validator, $changed, $data, 'invalid', 'a_amount) missing');
     $changed = clone $bill; $changed->freight_amount = '16466.00';
-    checkDecision($validator, $changed, $data, 'valid', 'Taxable amount matched: Database 13954.00, Invoice 13954.00');
+    checkDecision($validator, $changed, $data, 'valid');
     $changed->freight_amount = null;
-    checkDecision($validator, $changed, $data, 'valid', 'Taxable amount matched');
+    checkDecision($validator, $changed, $data, 'valid');
     $certificate = $data; $certificate['signature_integrity'] = ['status' => 'integrity_valid', 'certificate_trust' => 'locally_trusted'];
     checkDecision($validator, $bill, $certificate, 'valid', 'certificate trusted locally');
     $certificate['signature_integrity']['certificate_trust'] = 'invalid';
@@ -214,6 +214,26 @@ namespace {
     $bad = $data; $bad['invoice']['gstins_found'] = [];
     $bad['field_validation'] = ['status' => 'invalid', 'reasons' => [$gstReason]];
     checkDecision($validator, $bill, $bad, 'invalid', 'GSTINs must both be readable');
+    $validator->gstRequired = false;
+    $bad = $data;
+    $bad['invoice_digital_signature'] = ['signature_present' => false, 'visible_signature_text' => true, 'signer_name' => 'Example Person'];
+    checkDecision($validator, $bill, $bad, 'valid', 'Digital signature visible: Example Person; certificate verification unavailable');
+    [$status, $remarks] = $validator->check($bill, $bad);
+    if (str_contains(implode('; ', $remarks), 'Taxable amount matched') ||
+        str_contains(implode('; ', $remarks), 'certificate trusted locally')) {
+        throw new \RuntimeException('Unexpected successful amount or trusted certificate message.');
+    }
+    $tests++;
+    $master->vendorRows = [(object) ['vendor_name' => 'Test Vendor', 'gstin_number' => null]];
+    $bad['invoice']['vendor_gstin'] = '09ABCDE1234F1Z5';
+    $bad['invoice']['customer_gstin'] = '07ABCDE1234F1Z6';
+    checkDecision($validator, $bill, $bad, 'valid', 'Vendor GSTIN extracted: 09ABCDE1234F1Z5');
+    checkDecision($validator, $bill, $bad, 'valid', 'Customer GSTIN matched');
+    $master->siteRows = [];
+    checkDecision($validator, $bill, $bad, 'valid', 'Customer GSTIN 07ABCDE1234F1Z6 not found in site master');
+    $master->vendorRows = $vendorRows;
+    $master->siteRows = $siteRows;
+    $validator->gstRequired = true;
     $service = new FreightAgenticService();
     $a = $service->fingerprint($bill, str_repeat('a', 64));
     $changed = clone $bill; $changed->a_amount = '13954.01';

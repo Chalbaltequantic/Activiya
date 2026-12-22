@@ -93,8 +93,6 @@ class FreightOcrValidator
             $errors[] = 'Taxable freight amount not found or unreadable; grand total is not substituted.';
         } elseif ($expectedAmount !== $actualAmount) {
             $errors[] = "Taxable amount mismatch: Expected $expectedAmount, Found $actualAmount.";
-        } else {
-            $amountMatched = "Taxable amount matched: Database $expectedAmount, Invoice $actualAmount.";
         }
         [$gstErrors, $gstNotes] = $this->gstinValidator()->check($bill, $invoice);
         $gstRequired = $this->gstValidationRequired();
@@ -152,12 +150,9 @@ class FreightOcrValidator
             $errors = $reasons ? array_values($reasons) : ['Invoice extraction checks did not pass.'];
         }
         $notes = array_values(array_unique($gstNotes));
-        if (isset($amountMatched) && !in_array('amount', $conflicts, true)) {
-            $notes[] = $amountMatched;
-        }
         $stampStatus = $data['lr_stamp_status'] ?? 'unavailable';
         if ($stampStatus === 'candidate_detected') {
-            $notes[] = 'LR stamp candidate detected; stamp not authenticated.';
+            $notes[] = 'LR stamp detected (visual candidate; authenticity not verified).';
         } elseif ($stampStatus === 'not_detected') {
             $notes[] = 'LR stamp not found/readable.';
         } else {
@@ -166,8 +161,15 @@ class FreightOcrValidator
         $integrity = $data['signature_integrity'] ?? [];
         $signatureStatus = $integrity['status'] ?? 'unavailable';
         $certificateStatus = $integrity['certificate_trust'] ?? 'not_verified';
-        if (($data['invoice_digital_signature']['signature_present'] ?? false) !== true) {
-            $notes[] = 'Digital signature not found or could not be confirmed on invoice.';
+        $signature = $data['invoice_digital_signature'] ?? [];
+        if (($signature['signature_present'] ?? false) !== true) {
+            if (($signature['visible_signature_text'] ?? false) === true) {
+                $signer = $this->value($signature['signer_name'] ?? null);
+                $notes[] = 'Digital signature visible' . ($signer !== '' ? ': ' . $signer : '') .
+                    '; certificate verification unavailable (no confirmed embedded signature).';
+            } else {
+                $notes[] = 'Digital signature not found or could not be confirmed on invoice.';
+            }
         } elseif ($signatureStatus === 'integrity_failed') {
             $notes[] = 'Digital signature invalid: PDF integrity verification failed.';
         } elseif ($certificateStatus === 'invalid') {

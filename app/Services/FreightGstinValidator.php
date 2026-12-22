@@ -58,6 +58,9 @@ class FreightGstinValidator
         $vendorCandidate = $this->gstin($invoice['vendor_gstin_candidate'] ?? null);
         $customerCandidate = $this->gstin($invoice['customer_gstin_candidate'] ?? null);
 
+        if ($vendorGstin === null && $labelledVendor !== null && in_array($labelledVendor, $gstins, true)) {
+            $notes[] = 'Vendor GSTIN extracted: ' . $labelledVendor . '.';
+        }
         if ($vendorGstin !== null) {
             if (!in_array($vendorGstin, $gstins, true)) {
                 $errors[] = 'Vendor GSTIN mismatch: registered GSTIN ' . $vendorGstin . ' not found on invoice.';
@@ -78,7 +81,9 @@ class FreightGstinValidator
             $customerGstin = array_values(array_diff($gstins, [$vendorGstin]))[0];
         }
         if ($customerGstin === null) {
-            $errors[] = 'Customer GSTIN not readable or customer party could not be identified unambiguously.';
+            $errors[] = $gstins
+                ? 'Customer GSTIN could not be identified unambiguously; GSTINs read: ' . implode(', ', $gstins) . '.'
+                : 'Customer GSTIN not readable.';
         } elseif (!in_array($customerGstin, $gstins, true) || $customerGstin === $vendorGstin ||
             $customerGstin === $labelledVendor || $customerGstin === $vendorCandidate ||
             ($customerCandidate !== null && $customerCandidate !== $customerGstin)) {

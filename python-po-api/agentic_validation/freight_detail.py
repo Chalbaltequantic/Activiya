@@ -155,5 +155,5 @@ def link_invoice(invoice, records, warnings):
             filled.append(field)
     evidence.update({"status": "linked", "source_pages": [page], "table": table["table"],
                      "table_rows": [r["table_row"] for r in rows], "fields_filled": filled,
-                     "match_checks": {"po": True, "invoice_gstin": True, "freight_amount": True}})
+                     "bill_to_gstin": gstin, "match_checks": {"po": True, "invoice_gstin": True, "freight_amount": True}})
     return invoice
